@@ -1,0 +1,21 @@
+name: System Design Break-and-Fix Labs CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  verify-invariants-and-k6:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run Concurrency & Break-and-Fix Invariant Suite
+        run: npm test
+      - name: Install k6 & Run Multi-Scenario Load Benchmark
+        uses: grafana/setup-k6-action@v1
+      - name: Verify Zero-Oversell & Singleflight Under k6 Load
+        run: npm run bench:k6

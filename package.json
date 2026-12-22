@@ -1,0 +1,15 @@
+{
+  "name": "system-design-k6-labs",
+  "version": "1.0.0",
+  "description": "Runnable System Design Break-and-Fix Labs (AI-Agent x402 Credit Rail, Singleflight URL Shortener, Resilient Notification DLQ) verified under concurrent k6 load.",
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test tests/labs-break-and-fix.test.mjs",
+    "bench:k6": "node scripts/run-k6-benchmark.mjs"
+  },
+  "license": "MIT"
+}
