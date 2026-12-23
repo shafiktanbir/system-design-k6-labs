@@ -1,7 +1,7 @@
 {
   "name": "system-design-k6-labs",
-  "version": "1.2.0",
-  "description": "Beginner-to-Senior System Design Flight Simulator: Runnable Break-and-Fix Labs, CLI Coach, Browser Simulator, K3s Kubernetes Manifests, k6 Load Benchmarks & Built-in AI Mentor (AGENTS.md).",
+  "version": "2.0.0",
+  "description": "Beginner-to-Senior System Design Flight Simulator: All 7 Famous System Design Interviews as Runnable Break-and-Fix Labs, Capacity Calculator, CLI Coach, K3s Chaos Guide, k6 Load Benchmarks & Built-in AI Mentor (AGENTS.md).",
   "type": "module",
   "engines": {
     "node": ">=20.0.0"

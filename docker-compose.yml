@@ -1,35 +1,24 @@
 services:
   lab-server:
-    image: node:22-alpine
-    working_dir: /app
-    volumes:
-      - ./:/app
-    command: ["node", "src/server.mjs"]
+    build: .
     environment:
       - PORT=4300
+      - HOST=0.0.0.0
     ports:
       - "127.0.0.1:4300:4300"
 
-  postgres:
-    image: postgres:16-alpine
-    environment:
-      POSTGRES_USER: lab_admin
-      POSTGRES_PASSWORD: lab_local_dev_only
-      POSTGRES_DB: system_design_labs
-    ports:
-      - "127.0.0.1:5442:5432"
-
-  redis:
-    image: redis:7-alpine
-    ports:
-      - "127.0.0.1:6382:6379"
-
   prometheus:
     image: prom/prometheus:v2.54.1
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     ports:
       - "127.0.0.1:9096:9090"
+    depends_on:
+      - lab-server
 
   grafana:
     image: grafana/grafana:11.2.0
     ports:
       - "127.0.0.1:3035:3000"
+    depends_on:
+      - prometheus

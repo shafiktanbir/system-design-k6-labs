@@ -1,72 +1,87 @@
-# Famous System Design Brainstorming Playbook (The 6-Pattern Master Map)
+# Famous System Design Brainstorming Playbook (The 8-Interview Master Map)
 
-> **How to Use This Workbook:** Do **not** memorize 50 separate architectures. Nearly every famous interview question is just **one of 6 core patterns** wearing a different business costume. For each system below:
-> 1. Cover the right column and spend **10 minutes** sketching on blank paper using the **4-Step Father's Rule** (*Numbers -> Data Table -> Happy-Path Flow -> Where It Breaks at 100x*).
-> 2. Compare your sketch against the **Bottleneck & Production Fix**.
-> 3. Run or extend the matching `k6` lab in [`../src/labs/`](../src/labs/) to feel the bottleneck firsthand.
+> **How to Use This Workbook:** Do **not** memorize 50 separate architectures. Nearly every famous System Design interview question is just **one of 7 core bottleneck patterns** wearing a different business costume. For each system below:
+> 1. Cover the solution bullets and spend **10 minutes** sketching on blank paper using **The 4-Step Blank-Paper Interview Routine** (*Numbers -> Data Table -> Happy-Path Flow -> Where It Breaks at 100x*, from [`00-START-HERE-ZERO-TO-SENIOR.md`](./00-START-HERE-ZERO-TO-SENIOR.md)).
+> 2. Compare your sketch against the **Bottleneck & Principal Engineer Fix**.
+> 3. Run the matching runnable lab right inside [`../src/labs/`](../src/labs/) (`npm run coach -- 1..7`) to watch `v0` break and `v1` hold under concurrent load.
 
 ---
 
-## Pattern Map: 8 Famous Interviews = 6 Core Patterns
+## Pattern Map: 8 Famous Interviews -> Runnable Code Labs in This Repo
 
-| Famous Interview Prompt | Secret Core Pattern | Your Existing Real Proof / Lab |
+| Famous Interview Prompt | Core Distributed Pattern | Runnable Lab in This Repo |
 | :--- | :--- | :--- |
-| **1. Ticketmaster / Movie & Bus Seat Booking** | **Scarcity & Contention Lock** | `01-ticket-booking-system` (`FOR UPDATE NOWAIT` + 5m hold expiry `SKIP LOCKED`) |
-| **2. E-Commerce & Flash-Sale Checkout (Amazon / Sneaker Drop)** | **Read Cache + Atomic Inventory + Saga/Outbox** | `Sneaker-Drop-System` (Redis Lua `0.00%` oversell) + Lab 01 & Lab 02 |
-| **3. Payment System / Wallet / AI-Agent Credit Rail** | **Idempotent ACID Double-Entry Ledger** | `emmai.ca` Stripe split billing + **Lab 01 (`x402` Credit Rail)** |
-| **4. URL Shortener / Pastebin** | **100:1 Read Cache + Singleflight Stampede Guard** | **Lab 02 (Singleflight `150 -> 1` DB query)** |
-| **5. Notification System & Webhook Delivery** | **Async Queue + Dedup + Rate Limit + DLQ** | **Lab 03 (Idempotent Queue + 3-Retry DLQ Replay)** |
-| **6. WhatsApp Chat / Uber & Bus Live Location** | **Stateful WebSockets + Pub/Sub Backplane** | `ridebustang.com` (`-45%` P95 GTFS-Realtime WebSockets) |
-| **7. Distributed API Rate Limiter** | **Atomic Sliding-Window / Token-Bucket Shield** | **Lab 01 Rate Shield** + `senior-backend-accelerator` Phase 4 Lua |
-| **8. Multi-Tenant B2B SaaS (Healthcare / Fintech)** | **Connection Pooling + DB-Enforced Tenant Isolation** | `emmai.ca` + `pgbouncer-rls-isolation-lab` (`SET LOCAL` + `FORCE RLS`) |
+| **1. Ticketmaster / Movie & Bus Seat Booking** | **Scarcity Lock + Deterministic Lock Ordering + Hold TTL** | **[`Lab 04`](../src/labs/lab04-ticketmaster-seat-booking.mjs)** (`npm run coach -- 4`) |
+| **2. E-Commerce & Flash-Sale Checkout (Amazon / Sneaker Drop)** | **Decoupled Catalog Cache + Atomic Reserve + Compensating Saga + Outbox** | **[`Lab 05`](../src/labs/lab05-ecommerce-flash-sale-saga.mjs)** (`npm run coach -- 5`) |
+| **3. Payment System / Wallet / AI-Agent Credit Rail** | **Idempotent ACID Ledger + Fail-Closed + Hash-Chained Audit** | **[`Lab 01`](../src/labs/lab01-x402-credit-rail.mjs)** (`npm run coach -- 1`) |
+| **4. URL Shortener / Pastebin (Bitly)** | **100:1 Read Cache + TTL Jitter + Singleflight Stampede Guard** | **[`Lab 02`](../src/labs/lab02-url-shortener-stampede.mjs)** (`npm run coach -- 2`) |
+| **5. Notification System & Webhook Delivery (Twilio / Resend)** | **Async Priority Queue + Dedup + Backoff + DLQ Replay** | **[`Lab 03`](../src/labs/lab03-notification-pipeline.mjs)** (`npm run coach -- 3`) |
+| **6. WhatsApp Chat / Uber & Bus Live Location** | **Stateful WebSockets + Pub/Sub Backplane + Sequence Cursor** | **[`Lab 06`](../src/labs/lab06-whatsapp-realtime-chat-fanout.mjs)** (`npm run coach -- 6`) |
+| **7. Distributed API Gateway & Rate Limiter (Cloudflare / Stripe)** | **Atomic Sliding-Window / Token-Bucket + Per-Tenant Bulkhead** | **[`Lab 07`](../src/labs/lab07-distributed-rate-limiter-gateway.mjs)** (`npm run coach -- 7`) |
+| **8. Multi-Tenant B2B SaaS (Healthcare / Fintech)** | **PgBouncer Transaction Pooling + `SET LOCAL` + `FORCE RLS`** | **[`Lab 01`](../src/labs/lab01-x402-credit-rail.mjs)** + [`pgbouncer-rls-isolation-lab`](https://github.com/shafiktanbir/pgbouncer-rls-isolation-lab) |
 
 ---
 
-## Quick Brainstorming Cards for the Top 6 Famous Systems
+## Quick Brainstorming Cards for All 8 Famous Systems
 
-### 1. Design Ticketmaster / High-Concurrency Ticket Booking
+### 1. Design Ticketmaster / High-Concurrency Seat Booking (`Lab 04`)
 - **Clarify first:** 10M DAU, 50,000 fans trying to buy the **exact same 500 front-row seats** the second sales open. Strict consistency (`0` double-booking), 5-minute payment hold window.
-- **Where naive v0 breaks:** Two users `SELECT status FROM seats WHERE id=12` -> both see `AVAILABLE` -> both pay -> double-booked seat! Or one slow user on the payment screen holds a DB transaction open for 5 minutes -> exhausts the entire DB connection pool in 2 seconds!
+- **Where naive `v0` breaks:** Two users `SELECT status FROM seats WHERE id='A03'` -> both see `AVAILABLE` -> both pay -> double-booked seat! Worse: User 1 locks `[A02, A01]` while User 2 locks `[A01, A02]` -> **circular A-B / B-A deadlock**! Or holding a DB transaction open while a user types their credit card exhausts the DB connection pool in 2 seconds.
 - **Principal Engineer Fix:**
   1. **Reads (Seat Map):** Cache seat map in Redis (`1–2s` TTL + jitter + `Singleflight`) so 50,000 refreshes/sec don't melt PostgreSQL.
-  2. **Reserve Seat (Fast Short Tx):** `SELECT ... FROM seats WHERE id = ANY($1) ORDER BY id ASC FOR UPDATE NOWAIT` (sorting seat IDs prevents A-B / B-A deadlocks; `NOWAIT` fails fast instead of queueing 10,000 threads). Set `status = 'HELD'`, `held_until = now() + 5m`, `COMMIT` immediately!
+  2. **Reserve Seat (Fast `<5ms` Tx):** Sort requested seat IDs ascending (`ORDER BY seat_id ASC FOR UPDATE NOWAIT`) so circular deadlocks are mathematically impossible and losing contenders fail fast (`409`) instead of blocking 10,000 threads. Set `status = 'HELD'`, `held_until = now() + 5m`, and `COMMIT` immediately!
   3. **Payment & Expiry:** User pays outside the DB lock using an `Idempotency-Key`. A background sweeper (`FOR UPDATE SKIP LOCKED`) releases expired holds back to `AVAILABLE`.
 
-### 2. Design E-Commerce (Catalog + Cart + Checkout + Flash Sale)
-- **Clarify first:** Split into **two completely different worlds**:
-  - **Catalog & Search (`95%` of traffic):** Read-heavy, **eventual consistency is fine** (if product description updates 2 seconds late, nobody cares -> CDN + Redis + Read Replicas + Elasticsearch).
-  - **Inventory & Checkout (`5%` of traffic, `100%` of money):** Write-contention, **strict consistency required** (`0` oversell, `0` double-charge).
+### 2. Design E-Commerce & Flash-Sale Checkout (`Lab 05`)
+- **Clarify first:** Split into **two completely different consistency worlds**:
+  - **Catalog & Search (`95%` of traffic):** Read-heavy, **eventual consistency is fine** (CDN + Redis + Read Replicas).
+  - **Inventory & Checkout (`5%` of traffic, `100%` of money):** High write-contention, **strict consistency required** (`0` oversell, `0` leaked ghost inventory).
+- **Where naive `v0` breaks:** Parallel checkouts oversell `5` units into negative stock (`-15`), AND when credit cards decline *after* stock is decremented (or an API pod crashes mid-Stripe-call), stock stays permanently leaked (`"ghost out-of-stock"`).
 - **Principal Engineer Fix:**
-  - Never couple product browsing to the checkout database.
-  - Normal checkout: PostgreSQL conditional atomic stock decrement (`UPDATE inventory SET qty = qty - $n WHERE sku = $id AND qty >= $n`) + `orders` row + **Transactional Outbox** -> async worker triggers warehouse/email/analytics.
-  - Extreme 100k-user 1-SKU flash sale: Redis Lua atomic stock reservation gate at the edge + queue into durable order workers (with reconciliation sweep if unpaid after 10 minutes).
+  - Step 1: Atomic conditional stock reservation (`UPDATE inventory SET available = available - $qty, reserved = reserved + $qty WHERE sku = $id AND available >= $qty`) with a `reserved_until` TTL.
+  - Step 2: Charge payment gateway *outside* the inventory row lock. If declined, execute a **Compensating Saga Transaction** immediately returning `reserved -> available` (backed by a TTL expiry sweeper if a pod crashes mid-call).
+  - Step 3: Finalize order + write a **Transactional Outbox** row in the same DB commit so warehouse/email workers never miss a paid order.
 
-### 3. Design a Payment System / Digital Wallet (Stripe / SohoPay)
-- **Clarify first:** Zero lost money, zero double-charges under retries/timeouts, full auditability.
-- **Where naive v0 breaks:** Network drops *after* charging downstream bank/ledger; client retries and charges twice. Or floating-point `double` math loses pennies (`0.1 + 0.2 = 0.30000000000000004`).
+### 3. Design a Payment System / Digital Wallet / `x402` Credit Rail (`Lab 01`)
+- **Clarify first:** Zero lost money, zero double-charges under retries/timeouts, tamper-evident auditability.
+- **Where naive `v0` breaks:** TOCTOU check-then-act allows 40 parallel `$25` requests to spend `$1,000` on a `$100` credit limit; network retries double-charge; floating-point `double` math loses pennies (`0.1 + 0.2 = 0.30000000000000004`).
 - **Principal Engineer Fix:**
-  - Store all money as **integer minor units (`BIGINT` cents/paisa)** — never floats!
-  - Require client **`Idempotency-Key`** (`UNIQUE (tenant_id, idempotency_key)` + payload SHA-256 hash).
-  - **Fail-closed (`503`)** if ledger DB is unreachable; **synchronous PostgreSQL ACID commit** writing an immutable **append-only double-entry ledger** (every debit has a matching credit; balance = sum or locked snapshot) + **Transactional Outbox** for async settlement/webhooks.
+  - Store all money as **integer minor units (`BIGINT` cents)** — never floats.
+  - Require client **`Idempotency-Key`** (`UNIQUE (tenant_id, idempotency_key)` + SHA-256 payload hash returning `409` on mutated-payload reuse).
+  - **Fail-Closed (`503`)** if ledger DB is degraded; acquire row lock (`FOR UPDATE`), append immutable **SHA-256 hash-chained double-entry audit record**, sign `Ed25519` payment vouchers only *after* commit, and batch-settle asynchronously.
 
-### 4. Design a URL Shortener (Bitly / TinyURL)
-- **Clarify first:** `100:1` read-to-write ratio, `<20ms` redirect (`302` if you need live click analytics; `301` if pure permanent browser caching), 100M new URLs/month (~40 writes/sec, ~4,000 reads/sec, 50k peak hot celebrity link).
-- **Where naive v0 breaks:** Auto-increment `1, 2, 3` leaks volume and creates single-node sequence contention; a celebrity posting 1 link causes a cache-miss stampede; synchronous `UPDATE clicks = clicks + 1` on every redirect locks the hot row!
+### 4. Design a High-Read URL Shortener (`Lab 02`)
+- **Clarify first:** `100:1` read-to-write ratio, `<20ms` `302` redirect (with async click analytics), 100M new URLs/month (~40 writes/sec, ~4,000 avg reads/sec, 50k peak hot viral link).
+- **Where naive `v0` breaks:** Auto-increment `1, 2, 3` leaks volume; when a cached viral link expires, 150+ concurrent requests miss Redis together (**Cache Stampede**) and exhaust the 20-connection DB pool (`HTTP 503`); synchronous `UPDATE clicks = clicks + 1` locks the hot row!
 - **Principal Engineer Fix:**
-  - **ID Generation:** 64-bit Snowflake ID encoded in **Base62** (`0-9a-zA-Z`, 7 chars = `62^7 = 3.5 trillion` URLs, zero DB coordination).
-  - **Redirect Path:** Redis read-through cache + TTL jitter + `Singleflight` coalescing.
-  - **Analytics Path:** Never write to Postgres synchronously on redirect — push click events to an async buffer/Kafka -> batch insert into ClickHouse/Postgres every few seconds.
+  - **ID Generation:** 64-bit Snowflake ID encoded in **Base62** (`7` chars = `62^7 = 3.5 trillion` URLs, zero DB coordination).
+  - **Redirect Path:** Redis read-through cache + random **TTL Jitter (`±20%`)** + **`Singleflight`** request coalescing (`150` concurrent misses -> `1` DB query) + **Fail-Open** DB fallback.
+  - **Analytics Path:** Push clicks to a bounded async buffer / Kafka -> batch-flush into ClickHouse/Postgres off the redirect path.
 
-### 5. Design a Multi-Channel Notification System (Email, SMS, Push, Webhook)
-- **Clarify first:** 10M notifications/day + sudden 500k breaking-news burst; external providers (Twilio, SES, FCM) throttle and randomly return `500`s; users hate duplicate SMS!
+### 5. Design a Multi-Channel Notification & Webhook Engine (`Lab 03`)
+- **Clarify first:** 10M notifications/day + 500k breaking-news burst; external providers (Twilio, SES, FCM) throttle and return transient `500`s; users hate duplicate SMS and delayed 2FA OTPs!
+- **Where naive `v0` breaks:** Calling Twilio/SendGrid synchronously inside checkout hangs user P99 latency, sends duplicate SMS on client retries, and permanently drops notifications during a 2-minute provider outage.
 - **Principal Engineer Fix:**
-  - API does quick validation + `Idempotency-Key` check -> writes to partitioned broker (Kafka / RabbitMQ, separate queues per channel & priority so a 1M marketing email blast never delays a **2FA OTP SMS**!) -> returns `202 Accepted`.
-  - Channel workers pull at **per-provider token-bucket rate limits**, check user opt-out cache, retry transient failures with **exponential backoff + jitter**, and quarantine poison messages in a **Dead-Letter Queue (DLQ)** with alert + replay tooling.
+  - Validate + deduplicate by **`Idempotency-Key`**, enqueue into **priority-separated queues** (`high` 2FA OTP jumps ahead of `normal`/`marketing` blasts), and return **`202 Accepted`** in `<5ms`.
+  - Workers pull at per-provider rate limits, retry transient `500`s with **exponential backoff + jitter**, and move exhausted jobs into a **Dead-Letter Queue (DLQ)** — allowing clean replay after provider recovery while keeping malformed poison payloads quarantined.
 
-### 6. Design Live Location Tracking / Real-Time Chat (`ridebustang.com` / WhatsApp)
-- **Clarify first:** 10,000 buses/drivers pushing GPS every 3 seconds; 200,000 riders watching live maps.
-- **Where naive v0 breaks:** HTTP polling every second (`200,000 req/s` of empty responses!) melts servers; or WebSockets break as soon as you scale from 1 Node.js pod to 5 pods (Driver connected to Pod 1, Rider connected to Pod 4!).
+### 6. Design Multi-Pod Real-Time Chat / Live GPS Tracking (`Lab 06`)
+- **Clarify first:** 200,000 active WebSocket riders/chatters across horizontal Kubernetes pods; brief mobile tunnel/elevator disconnects must never lose messages.
+- **Where naive `v0` breaks:** Storing WebSocket sockets only in single-pod RAM works on `localhost` with 1 server, then silently drops `100%` of cross-pod messages (`Alice` on `Pod-A` -> `Bob` on `Pod-B`) as soon as Kubernetes scales to `2+` pods!
 - **Principal Engineer Fix:**
-  - Persistent **WebSockets** (or SSE for one-way map updates) across horizontal stateless gateway pods.
-  - **Redis Pub/Sub / NATS** backplane by region/route (`route:colorado-north`) so Pod 1 publishes once and Pods 2..N push to subscribed riders.
-  - Latest snapshot cached in Redis with short TTL + periodic batch flush to PostgreSQL/TimescaleDB for historical trip replay.
+  - Stateless WebSocket gateway pods subscribed to a shared **Redis Pub/Sub / NATS / Kafka** room backplane so `Pod-A` publishes once and `Pod-B..N` fan out locally.
+  - Assign a per-room monotonic sequence number (`seq = 1, 2, 3...` via Redis `INCR` or Kafka partition offset) + durable history table so reconnecting clients call `syncMissedMessages(afterSeq)` for gapless catch-up.
+
+### 7. Design a Distributed API Gateway & Rate Limiter (`Lab 07`)
+- **Clarify first:** Protect backend microservices at `100,000 RPS` with `<2ms` overhead; prevent a single noisy tenant from starving other paying customers.
+- **Where naive `v0` breaks:** A Fixed-Window counter (`10 req/sec`, resetting at `:00.000`) lets an attacker fire `10` requests at `0.990s` and `10` requests at `1.010s` — **sneaking `2x` (`20` requests) through in 20 milliseconds** and exhausting shared downstream worker pools (`HTTP 503` for healthy tenants)!
+- **Principal Engineer Fix:**
+  - Enforce **Sliding-Window Log / Sliding-Window Counter or Token Bucket** inside a **single atomic Redis Lua script** (so multi-pod gateways share exact counters without race conditions).
+  - Enforce **per-tenant Bulkhead quotas** before shared global pools so noisy neighbors receive `HTTP 429 Too Many Requests` (`Retry-After`) while healthy tenants stay `100%` unaffected.
+
+### 8. Design Multi-Tenant B2B SaaS Isolation (`Lab 01` + `PgBouncer RLS`)
+- **Clarify first:** Regulated healthcare/fintech SaaS (`HIPAA`/`PHIPA`/`SOC2`) serving thousands of tenants over pooled PostgreSQL connections (`PgBouncer` transaction pooling).
+- **Where naive `v0` breaks:** Relying solely on `WHERE tenant_id = $1` in application queries is one forgotten `JOIN` filter away from a catastrophic cross-tenant data breach — and session-level `SET app.current_tenant` leaks across pooled `PgBouncer` connections!
+- **Principal Engineer Fix:**
+  - Run `PgBouncer` in **transaction pooling** mode, wrap every DB request in an explicit transaction (`BEGIN`), and execute **`SET LOCAL app.current_tenant = '<tenant_id>'`** (which PostgreSQL automatically resets on `COMMIT`/`ROLLBACK`).
+  - Enforce **`ENABLE ROW LEVEL SECURITY`** + **`FORCE ROW LEVEL SECURITY`** directly on PostgreSQL tables so even the table owner role cannot accidentally read or mutate another tenant's rows.

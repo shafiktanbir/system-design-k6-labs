@@ -46,6 +46,7 @@ export function createX402CreditRailLab() {
     // v1 hardened multi-tenant credit lines
     creditLines: new Map(), // key: `${tenantId}:${borrowerId}` -> { limitCents, availableCents, policy }
     borrowerLocks: new Map(), // per-borrower mutex simulating PostgreSQL row lock (SELECT ... FOR UPDATE)
+    tenantAuditLocks: new Map(), // per-tenant mutex ensuring prevHash -> entryHash audit chain never forks across concurrent borrowers
     idempotencyStore: new Map(), // key: `${tenantId}:${idempotencyKey}` -> { requestHash, status, body }
     rateWindows: new Map(), // key: agentId -> number[] timestamps
     ledgerEntries: [],
@@ -188,27 +189,39 @@ export function createX402CreditRailLab() {
     }
   }
 
-  function appendAuditRecord({ tenantId, agentId, borrowerId, merchant, amountCents, decision, reason }) {
-    const tenantLogs = state.auditLogs.filter((r) => r.tenantId === tenantId);
-    const prevHash = tenantLogs.length > 0 ? tenantLogs[tenantLogs.length - 1].entryHash : "GENESIS";
-    const index = state.auditLogs.length + 1;
-    const payload = {
-      index,
-      tenantId,
-      agentId,
-      borrowerId,
-      merchant,
-      amountCents,
-      decision,
-      reason,
-      prevHash,
-    };
-    const canonicalPayload = canonicalStringify(payload);
-    const entryHash = sha256Hex(canonicalPayload);
-    // Append-only immutable seal (Object.freeze mirrors PostgreSQL REVOKE UPDATE, DELETE)
-    const frozenRecord = Object.freeze({ ...payload, canonicalPayload, entryHash });
-    state.auditLogs.push(frozenRecord);
-    return frozenRecord;
+  // Serializes audit hash-chain appends per tenant so concurrent borrowers in the same tenant never fork prevHash
+  async function appendAuditRecord({ tenantId, agentId, borrowerId, merchant, amountCents, decision, reason }) {
+    const prev = state.tenantAuditLocks.get(tenantId) ?? Promise.resolve();
+    let release;
+    const next = new Promise((res) => {
+      release = res;
+    });
+    state.tenantAuditLocks.set(tenantId, prev.then(() => next));
+    await prev;
+    try {
+      const tenantLogs = state.auditLogs.filter((r) => r.tenantId === tenantId);
+      const prevHash = tenantLogs.length > 0 ? tenantLogs[tenantLogs.length - 1].entryHash : "GENESIS";
+      const index = state.auditLogs.length + 1;
+      const payload = {
+        index,
+        tenantId,
+        agentId,
+        borrowerId,
+        merchant,
+        amountCents,
+        decision,
+        reason,
+        prevHash,
+      };
+      const canonicalPayload = canonicalStringify(payload);
+      const entryHash = sha256Hex(canonicalPayload);
+      // Append-only immutable seal (Object.freeze mirrors PostgreSQL REVOKE UPDATE, DELETE)
+      const frozenRecord = Object.freeze({ ...payload, canonicalPayload, entryHash });
+      state.auditLogs.push(frozenRecord);
+      return frozenRecord;
+    } finally {
+      release();
+    }
   }
 
   /**
@@ -275,7 +288,7 @@ export function createX402CreditRailLab() {
       // 4. Deterministic Policy Interceptor (outside the LLM prompt)
       if (retryCount > account.policy.maxRetries) {
         state.metrics.v1PolicyRejects += 1;
-        appendAuditRecord({
+        await appendAuditRecord({
           tenantId: activeTenant,
           agentId,
           borrowerId,
@@ -289,7 +302,7 @@ export function createX402CreditRailLab() {
 
       if (amountCents <= 0 || amountCents > account.policy.maxPerTxCents) {
         state.metrics.v1PolicyRejects += 1;
-        appendAuditRecord({
+        await appendAuditRecord({
           tenantId: activeTenant,
           agentId,
           borrowerId,
@@ -303,7 +316,7 @@ export function createX402CreditRailLab() {
 
       if (!account.policy.allowedMerchants.includes(merchant)) {
         state.metrics.v1PolicyRejects += 1;
-        appendAuditRecord({
+        await appendAuditRecord({
           tenantId: activeTenant,
           agentId,
           borrowerId,
@@ -335,7 +348,7 @@ export function createX402CreditRailLab() {
 
         if (account.availableCents < amountCents) {
           state.metrics.v1InsufficientCreditRejects += 1;
-          const deniedAudit = appendAuditRecord({
+          const deniedAudit = await appendAuditRecord({
             tenantId: activeTenant,
             agentId,
             borrowerId,
@@ -375,7 +388,7 @@ export function createX402CreditRailLab() {
           })
         );
 
-        const auditRecord = appendAuditRecord({
+        const auditRecord = await appendAuditRecord({
           tenantId: activeTenant,
           agentId,
           borrowerId,

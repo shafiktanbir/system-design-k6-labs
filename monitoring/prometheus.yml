@@ -1,0 +1,7 @@
+global:
+  scrape_interval: 2s
+
+scrape_configs:
+  - job_name: "system-design-labs"
+    static_configs:
+      - targets: ["lab-server:4300"]

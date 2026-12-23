@@ -1,137 +1,139 @@
-# System Design Flight Simulator: Zero-to-Senior Break-and-Fix Labs (`Node.js` · `k6` · `K3s`)
+# System Design Flight Simulator: All 7 Famous Interviews as Runnable Break-and-Fix Labs (`Node.js` · `k6` · `K3s`)
 
 Most people study System Design by memorizing whiteboard diagrams (`Load Balancer -> Cache -> Database -> Queue`). Then in a real interview or production outage, someone asks ***"Why did you put that there, and what breaks first at 10,000 requests per second?"*** — and they freeze.
 
-This repository is a **hands-on System Design Flight Simulator** designed so **anyone — even with zero prior System Design experience — can clone it, watch naive `v0` code break under real parallel traffic, understand *why* every `v1` architectural change exists, and practice with a built-in AI Mentor.**
+This repository is a **hands-on System Design Flight Simulator** featuring **all 7 of the most famous System Design interview problems implemented in real runnable code**. Anyone — even with **zero prior System Design knowledge** — can clone it on their PC, watch naive `v0` code crash under parallel traffic, understand *why* every `v1` architectural change exists, run Grafana `k6` load tests and `K3s` Kubernetes chaos drills, and study interactively with a built-in AI Mentor ([`AGENTS.md`](./AGENTS.md)).
 
 ---
 
-## Quick Start in 60 Seconds (Zero External NPM Dependencies)
+## Start in 60 Seconds (Zero External NPM Dependencies)
 
-You only need **Node.js `20+`** to run the guided lessons, unit tests, and visual browser simulator (`k6` and `K3s` Kubernetes are optional next steps):
+Only **Node.js `20+`** is required to run all 7 guided terminal lessons, the browser capacity calculator & simulator, and the automated concurrency test suite (`k6` and `K3s` Kubernetes are optional next steps):
 
 ```bash
 git clone https://github.com/shafiktanbir/system-design-k6-labs.git
 cd system-design-k6-labs
 
-# 1. Check which optional tools (k6, Docker, kubectl, K3s) are on your PC
+# 1. Check what optional tools (k6, Docker, kubectl, K3s) are on your PC
 npm run env:check
 
-# 2. Run the guided terminal coach (watches v0 crash & v1 fix side-by-side!)
-npm run coach -- all
+# 2. Run any (or all 7!) guided terminal lessons — watch v0 crash & v1 fix live!
+npm run coach
+npm run coach -- all     # or: npm run coach -- 1 .. 7
 
-# 3. Launch the interactive visual Browser Simulator at http://127.0.0.1:4300
+# 3. Launch the Browser Flight Simulator + Capacity Calculator on http://127.0.0.1:4300
 npm start
 
-# 4. Run automated concurrency tests (+ optional 115-VU Grafana k6 load test)
+# 4. Run all 9 automated concurrency tests (+ optional 135-VU Grafana k6 load benchmark)
 npm test
 npm run bench:k6
 ```
 
 ---
 
-## What Is Inside & *WHY* We Made Every Architectural Change (`v0` -> `v1`)
+## All 7 Famous System Design Labs — What Broke in `v0`, What Changed in `v1` & *WHY*
 
-Instead of throwing buzzwords at you, each lab compares a **Naive `v0` version** (the code most developers write first) against a **Hardened `v1` version**, explaining **what broke, what changed, and why**:
+Every lab in [`src/labs/`](./src/labs/) runs a **Naive `v0` version** (the code most developers write first) side-by-side with a **Hardened `v1` version**:
 
-### Lab 01 — The Double-Spend Money Bug (`Payments, Wallets, Credits & Ticket Booking`)
-- **Code:** [`src/labs/lab01-x402-credit-rail.mjs`](./src/labs/lab01-x402-credit-rail.mjs) · **Run it:** `npm run coach -- 1`
-- **What `v0` does wrong:** A customer has a **$100** credit limit. The naive code checks `if (balance >= $25)`, waits 2 milliseconds for a network/DB hop, and subtracts `$25`. When a looping AI agent or script fires **40 parallel `$25` requests at the exact same millisecond**, all 40 read `"$100 available"` before any subtraction finishes — **spending `$1,000` on a `$100` limit!**
-- **What we changed in `v1` — and *WHY*:**
-  1. **Atomic Row Lock (`withBorrowerRowLock` / SQL `FOR UPDATE`):** *Why?* Forces concurrent payments on the same customer account to line up one-by-one for a millisecond so *"check balance + subtract money"* happens as one unbreakable step (`4` succeed = `$100.00`, `36` cleanly reject with `HTTP 402`).
-  2. **`Idempotency-Key` (Unique Receipt ID):** *Why?* When Wi-Fi drops or an AI agent times out and retries the exact same `$25` payment 5 times, the server recognizes the receipt ID and returns the original result instead of charging `$125`.
-  3. **`Fail-Closed` (`HTTP 503` when DB is down):** *Why?* Like a bank vault — if the database goes offline during a money check, you **must block** the transaction rather than guessing *"approved."*
-  4. **Transaction-Scoped Tenant Isolation (`SET LOCAL` equivalent):** *Why?* Under connection pooling (`PgBouncer`), database connections are reused across customers; scoping tenant IDs strictly to the active transaction prevents Customer A from ever seeing Customer B's ledger.
-  5. **Post-Commit `Ed25519` Voucher Signing & `SHA-256` Hash-Chained Audit Log:** *Why?* We only sign the cryptographic `x402` payment voucher *after* the debit is safely committed, and chain every audit log row's SHA-256 hash to the previous row so tampering is mathematically detectable.
+### Lab 01 — Design a Payment System / Wallet / AI-Agent `x402` Credit Ledger
+- **Code:** [`src/labs/lab01-x402-credit-rail.mjs`](./src/labs/lab01-x402-credit-rail.mjs) · **Run:** `npm run coach -- 1`
+- **What `v0` does wrong:** Checks `if (balance >= $25)`, waits 2ms for a network/DB hop, and subtracts `$25`. When 40 parallel `$25` requests arrive together against a `$100` limit, all 40 see `"$100 available"` and spend **`$1,000` on a `$100` limit!**
+- **What changed in `v1` & *WHY*:**
+  - **Atomic Row Lock (`FOR UPDATE` equivalent):** Forces concurrent charges on the same account to execute one-by-one so check-and-debit is indivisible (`4` succeed = `$100.00`, `36` reject `402`).
+  - **`Idempotency-Key` (Receipt ID):** Prevents network timeouts and client/agent retries from double-charging.
+  - **`Fail-Closed (503)`:** Like a bank vault — if the database goes down, reject payments safely instead of guessing *"approved."*
+  - **`SET LOCAL` Tenant Isolation + Post-Commit `Ed25519` Voucher & `SHA-256` Hash-Chained Audit Log:** Isolates pooled tenant connections, signs `x402` vouchers only *after* commit, and makes historical audit tampering mathematically detectable.
+
+### Lab 02 — Design a High-Read URL Shortener (Bitly / TinyURL)
+- **Code:** [`src/labs/lab02-url-shortener-stampede.mjs`](./src/labs/lab02-url-shortener-stampede.mjs) · **Run:** `npm run coach -- 2`
+- **What `v0` does wrong:** Queries a 20-connection database directly on every cache miss. When 150 users click an expired viral short link simultaneously, **130 users crash with `HTTP 503`!**
+- **What changed in `v1` & *WHY*:**
+  - **`Singleflight` Request Coalescing:** Request #1 queries Postgres while Requests #2–#150 wait 12ms and share its exact response — turning **150 DB queries into 1 (`0` crashes)**.
+  - **Random `TTL Jitter (±20%)` + `Fail-Open` Read Fallback + Async Click Buffer:** Spreads cache expiry so keys don't stampede together, falls back to DB if cache is down, and batches click analytics asynchronously.
+
+### Lab 03 — Design a Multi-Channel Notification & Webhook Engine (Twilio / Resend)
+- **Code:** [`src/labs/lab03-notification-pipeline.mjs`](./src/labs/lab03-notification-pipeline.mjs) · **Run:** `npm run coach -- 3`
+- **What `v0` does wrong:** Calls slow email/SMS/webhook providers synchronously inside user requests — hanging checkouts, sending duplicate SMS on retries, and losing messages on `HTTP 500`.
+- **What changed in `v1` & *WHY*:**
+  - **`202 Accepted` Queue + `Idempotency-Key` Dedup + 3-Retry `Dead-Letter Queue (DLQ)` Replay:** Responds in `<1ms`, drops duplicate retries, retries transient errors 3 times, and quarantines failing "poison" jobs in a DLQ so 1 bad job never blocks healthy traffic and can be replayed cleanly after recovery.
+
+### Lab 04 — Design Ticketmaster High-Concurrency Seat Booking
+- **Code:** [`src/labs/lab04-ticketmaster-seat-booking.mjs`](./src/labs/lab04-ticketmaster-seat-booking.mjs) · **Run:** `npm run coach -- 4`
+- **What `v0` does wrong:** Locks multiple seats in whatever order the user clicked (`[Seat A02, Seat A01]` vs `[Seat A01, Seat A02]`) — causing **circular A-B / B-A Deadlocks** — and double-sells front-row seats under parallel rushes!
+- **What changed in `v1` & *WHY*:**
+  - **Ascending Lock Order (`ORDER BY seat_id ASC FOR UPDATE NOWAIT`):** Sorting seat IDs before locking makes circular deadlocks mathematically impossible, while `NOWAIT` fails fast instead of freezing connection pools.
+  - **5-Minute Time-Bounded `HOLD` + `SKIP LOCKED` Expiry Sweeper:** Lets users type their credit card *outside* the database transaction, and automatically releases abandoned holds back to `AVAILABLE`.
+
+### Lab 05 — Design Amazon E-Commerce Flash-Sale Checkout & Saga
+- **Code:** [`src/labs/lab05-ecommerce-flash-sale-saga.mjs`](./src/labs/lab05-ecommerce-flash-sale-saga.mjs) · **Run:** `npm run coach -- 5`
+- **What `v0` does wrong:** Oversells 5 flash-sale GPU units into negative stock under parallel buyers, AND when 3 credit cards decline *after* stock was subtracted, those 3 units leak forever ("ghost out-of-stock").
+- **What changed in `v1` & *WHY*:**
+  - **Decoupled Catalog Cache + Atomic Reservation + Compensating Saga Rollback + Transactional Outbox:** Keeps `95%` product browsing off the checkout DB, reserves inventory atomically, runs a **Compensating Saga** to restore stock immediately if payment declines, and writes an Outbox event so warehouse/email workers never miss a paid order.
+
+### Lab 06 — Design WhatsApp / Uber Multi-Pod Real-Time Chat & Live GPS
+- **Code:** [`src/labs/lab06-whatsapp-realtime-chat-fanout.mjs`](./src/labs/lab06-whatsapp-realtime-chat-fanout.mjs) · **Run:** `npm run coach -- 6`
+- **What `v0` does wrong:** Stores WebSocket connections only in a single server's RAM. As soon as you scale to 2 Kubernetes pods (`Alice` on `Pod-A`, `Bob` on `Pod-B`), **Bob receives `0` messages**, and brief tunnel disconnects lose messages forever!
+- **What changed in `v1` & *WHY*:**
+  - **Shared Pub/Sub Backplane + Monotonic Sequence Cursor (`afterSeq`):** Fans messages across all horizontal WebSocket pods instantly and numbers every room message (`seq = 1, 2, 3...`) so reconnecting phones fetch exact missed messages with zero gaps.
+
+### Lab 07 — Design a Distributed API Gateway & Rate Limiter (Cloudflare / Stripe)
+- **Code:** [`src/labs/lab07-distributed-rate-limiter-gateway.mjs`](./src/labs/lab07-distributed-rate-limiter-gateway.mjs) · **Run:** `npm run coach -- 7`
+- **What `v0` does wrong:** Uses a naive Fixed-Window counter (`10 req/sec`). An attacker fires 10 requests at `0.99s` and 10 requests at `1.01s` — **sneaking `20` requests (`2x` limit!) through in 20 milliseconds** and starving healthy tenants (`HTTP 503`)!
+- **What changed in `v1` & *WHY*:**
+  - **Per-Tenant Sliding-Window Log + Bulkhead Quota Isolation:** Measures the true trailing `1,000ms` window (blocking boundary bursts) and isolates quotas per tenant so an abusive noisy neighbor gets `HTTP 429` while healthy customers stay `100%` unaffected.
 
 ---
 
-### Lab 02 — The Viral Link Database Crash (`URL Shorteners, Product Catalogs & News Feeds`)
-- **Code:** [`src/labs/lab02-url-shortener-stampede.mjs`](./src/labs/lab02-url-shortener-stampede.mjs) · **Run it:** `npm run coach -- 2`
-- **What `v0` does wrong:** Your database only allows **20 simultaneous connections** (just like a small PostgreSQL server). When a popular short link is missing or expires from cache and **150 users click it at the same instant**, all 150 slam the database at once — **130 users crash with `HTTP 503`!**
-- **What we changed in `v1` — and *WHY*:**
-  1. **`Singleflight` Request Coalescing:** *Why?* When 150 users ask for the exact same uncached link `/s/hot` at the same millisecond, Request #1 queries the database while Requests #2–#150 wait 12ms and share Request #1's exact answer — turning **150 database queries into 1 query (`0` crashes!)**.
-  2. **Randomized Cache Expiry (`TTL Jitter ±20%`):** *Why?* If 10,000 cached items all expire at exactly `60.00s`, they cause a synchronized "cache stampede." Adding random seconds spreads refreshes smoothly over time.
-  3. **`Fail-Open` Read Fallback:** *Why?* Unlike money, redirecting a public link is read-only. Like a fire exit, if the Redis cache goes offline, falling back directly to the database keeps the website working instead of showing an error page.
-  4. **Buffered Async Click Analytics:** *Why?* Updating a click-counter row in SQL on every redirect slows down users; buffering clicks in memory/queue and flushing in batches keeps redirects fast.
-
----
-
-### Lab 03 — The Slow & Failing Third-Party API (`Emails, SMS, Push & Webhooks`)
-- **Code:** [`src/labs/lab03-notification-pipeline.mjs`](./src/labs/lab03-notification-pipeline.mjs) · **Run it:** `npm run coach -- 3`
-- **What `v0` does wrong:** Calling an external email/SMS provider directly inside your user's HTTP checkout request makes your app slow whenever the provider lags, sends duplicate messages when callers retry, and loses notifications forever when the provider throws `HTTP 500`.
-- **What we changed in `v1` — and *WHY*:**
-  1. **Async Queue (`HTTP 202 Accepted`):** *Why?* Accepts the job in `<1ms` so the user never waits on slow third-party servers.
-  2. **Producer Retry Deduplication (`Idempotency-Key`):** *Why?* Ensures upstream retries never spam a customer with 3 duplicate SMS messages.
-  3. **3 Bounded Retries + Dead-Letter Queue (`DLQ`) Replay:** *Why?* Retries temporary network hiccups 3 times, then moves persistently failing "poison" jobs into a side holding queue (`DLQ`) so 1 broken message never blocks 10,000 healthy messages — and lets engineers replay them cleanly once the provider recovers.
-
----
-
-## Architecture Map Across All 3 Labs
+## Architecture Overview Across All 7 Labs
 
 ```mermaid
 flowchart TD
-    Users["Learners / Browser UI (:4300) / 115 k6 Load VUs"] --> API["Stateless Node.js 22 Lab Server (Local PC or 3-Replica K3s)"]
+    Client["CLI Coach / Browser Simulator + Capacity Calc (:4300) / k6 Load VUs"] --> GW["Lab 07: API Gateway (Per-Tenant Sliding-Window Rate Limiter)"]
+    GW --> Pods["Stateless Node.js 22 Pods (Local PC or 3-Replica K3s Cluster)"]
 
-    subgraph L1["Lab 01: Money & Credit Ledger (Fail-Closed)"]
-        API --> Rate["Rate Limiter & Idempotency-Key Check"]
-        Rate --> Lock["Atomic Per-Account Row Lock + Policy Check"]
-        Lock --> Audit["SHA-256 Hash-Chained Audit Log + Ed25519 x402 Voucher"]
-    end
-
-    subgraph L2["Lab 02: Read-Heavy URL Shortener (Fail-Open)"]
-        API --> Cache["Read Cache (Randomized TTL Jitter)"]
-        Cache -- "150 Simultaneous Cold Misses" --> SF["Singleflight Coalescing -> 1 Single DB Query"]
-    end
-
-    subgraph L3["Lab 03: Async Notification Pipeline"]
-        API --> Queue["202 Accepted Queue + Duplicate Filter"]
-        Queue --> Worker["3-Retry Worker -> Dead-Letter Queue (DLQ) & Replay"]
-    end
+    Pods --> L1["Lab 01: Payment & x402 Credit Ledger (Atomic Lock + Idempotency + Fail-Closed + SHA-256 Audit)"]
+    Pods --> L2["Lab 02: URL Shortener (TTL Jitter + Singleflight 150->1 DB Read + Fail-Open)"]
+    Pods --> L3["Lab 03: Notification Engine (202 Queue + Dedup + 3-Retry DLQ Replay)"]
+    Pods --> L4["Lab 04: Ticketmaster Seats (Sorted ORDER BY seat_id NOWAIT Hold + Sweeper)"]
+    Pods --> L5["Lab 05: E-Commerce Flash Sale (Atomic Reserve + Compensating Saga + Outbox)"]
+    Pods --> L6["Lab 06: Multi-Pod Real-Time Chat (Pub/Sub Backplane + Sequence Cursor Catch-Up)"]
 ```
 
 ---
 
-## Guided Study Path (Self-Study + Built-In AI Mentor)
+## Complete Self-Study & AI-Mentor Guides
 
-1. **Start From Zero Knowledge:** Read [`docs/00-START-HERE-ZERO-TO-SENIOR.md`](./docs/00-START-HERE-ZERO-TO-SENIOR.md) (the **4-Room Restaurant Model**, 10-word plain-English dictionary, 7-day study plan, and 4-step blank-paper interview routine).
-2. **Install `k6` & Local `K3s` Kubernetes (Optional Chaos Drills):** Read [`docs/01-INSTALL-TOOLS-AND-K3S-GUIDE.md`](./docs/01-INSTALL-TOOLS-AND-K3S-GUIDE.md) to spin up a 3-node `K3s` / `k3d` cluster, deploy [`k8s/lab-deployment.yaml`](./k8s/lab-deployment.yaml), and kill pods mid-traffic to watch Kubernetes self-heal.
-3. **Practice the 8 Famous Interview Questions (= 6 Core Patterns):** Read [`docs/FAMOUS_SYSTEM_DESIGN_PLAYBOOK.md`](./docs/FAMOUS_SYSTEM_DESIGN_PLAYBOOK.md) covering **Ticketmaster**, **E-Commerce & Flash Sales**, **Stripe/Wallet Ledgers**, **URL Shorteners**, **Notification Engines**, and **WhatsApp / Live GPS Tracking**.
-4. **Practice With Your AI Editor (`AGENTS.md` & `CLAUDE.md` Included!):**
-   Open this cloned folder in **Claude Code, Antigravity, Cursor, GitHub Copilot, or Codex**. Your AI automatically reads [`AGENTS.md`](./AGENTS.md) and acts as a **Principal-Engineer Mentor** — try asking it:
-   - *"Teach me Lesson 1 from zero and quiz me before showing the `v1` fix."*
-   - *"Check my PC with `npm run env:check` and help me install `k6` or `k3d`."*
-   - *"Run a 15-minute mock System Design interview with me on Design Ticketmaster."*
+1. **Beginner Zero-to-Senior Flight Manual:** [`docs/00-START-HERE-ZERO-TO-SENIOR.md`](./docs/00-START-HERE-ZERO-TO-SENIOR.md) — 4-Room Restaurant model, 14-word plain-English dictionary covering all 7 labs, gentle-to-advanced 7-day study schedule (`Lab 02` -> `Lab 01` Capstone), and 4-step blank-paper interview routine.
+2. **Local `k6` & `K3s` Kubernetes Chaos Setup Guide:** [`docs/01-INSTALL-TOOLS-AND-K3S-GUIDE.md`](./docs/01-INSTALL-TOOLS-AND-K3S-GUIDE.md) — run `npm run env:check`, spin up `k3d` / `K3s` via `NodePort 30430`, deploy [`k8s/lab-deployment.yaml`](./k8s/lab-deployment.yaml), and kill pods mid-load.
+3. **Whiteboard Brainstorming Workbook (8 Famous Interviews):** [`docs/FAMOUS_SYSTEM_DESIGN_PLAYBOOK.md`](./docs/FAMOUS_SYSTEM_DESIGN_PLAYBOOK.md).
+4. **Built-In AI Principal-Engineer Mentor:** [`AGENTS.md`](./AGENTS.md) & [`CLAUDE.md`](./CLAUDE.md) — open this repo in **Claude Code, Antigravity, Cursor, or Copilot** and ask it to teach you from Lesson 1 or run a 15-minute mock interview!
 
 ---
 
-## Verified Benchmark Output (`npm test && npm run bench:k6`)
+## Observed Verification Evidence (`npm test` + `135-VU` Grafana `k6` Suite)
 
-Raw benchmark evidence saved in [`evidence/k6-benchmark-summary.txt`](./evidence/k6-benchmark-summary.txt):
+Full reproducible benchmark output is archived in [`evidence/k6-benchmark-summary.txt`](./evidence/k6-benchmark-summary.txt) (regenerate anytime via `node scripts/run-k6-benchmark.mjs --write-evidence`):
 
-```text
-✔ Lab 01 (Breakpoint vs Fix): v0 Naive overspends massively under 100 parallel agent calls, while v1 Hardened enforces 0.00% overspend
-✔ Lab 01: End-to-end x402 HTTP 402 challenge -> Ed25519 signed voucher -> anti-replay -> batched Base USDC settlement
-✔ Lab 01: Fail-Closed money posture + Tenant RLS isolation + Policy Interceptor
-✔ Lab 02 (Breakpoint vs Fix): v0 URL Shortener exhausts 20-conn DB pool on 150 cold misses, while v1 Singleflight collapses 150 misses into 1 DB query
-✔ Lab 03: Notification Pipeline deduplicates producer retries, quarantines poison jobs in DLQ after 3 attempts, and replays cleanly
-ℹ pass 5 | fail 0
-
-█ TOTAL RESULTS (Grafana k6 — 115 Concurrent VUs)
-  checks_total.......: 6791    1637.40/s (100.00% succeeded, 0 failed)
-  http_req_duration..: med=17.28ms  p(90)=32.61ms  p(95)=38.27ms
-  http_req_failed....: 0.00% (0 out of 6789)
-  ✓ zero oversell invariant (spent == $1,000.00 exact across 400 concurrent agent calls)
-  ✓ SHA-256 audit hash chain 100% intact across 400 concurrent tx
-  ✓ Singleflight collapsed cold storm into 1 DB query (6,061 cache hits, 0 pool errors)
-```
+- **Automated Break-and-Fix Test Suite (`npm test`):** `9 / 9` passing (`0` failures) across all 7 labs, including concurrent multi-borrower tenant SHA-256 audit hash-chain serialization, transient vs. malformed DLQ replay, and pod-crash Saga reservation TTL recovery.
+- **Grafana `k6` Multi-Scenario Load Suite (`npm run bench:k6` — `135` max VUs across 4 concurrent/staggered scenarios):**
+  - **Checks Succeeded:** `100.00%` (`24,877 / 24,877` checks passed, `0.00%` `http_req_failed`)
+  - **Throughput & Latency:** `24,870` HTTP requests (`~5,799 req/s`), `P95 = 6.75ms` (threshold `< 150ms`)
+  - **All 7 Post-Load Teardown Invariants Verified:**
+    - `Lab 01`: `$1,000.00` exact spend (`0.00%` overspend), `400 / 400` SHA-256 hash-chained audit rows intact
+    - `Lab 02`: `0` DB pool exhaustion errors, `1` total DB query via `Singleflight` across `23,000+` hot reads
+    - `Lab 03`: `100` duplicate retries deduplicated, `100` notifications cleanly drained
+    - `Lab 04`: `12 / 12` Ticketmaster seats held cleanly (`0` double-bookings, `188` fast `NOWAIT` `409` rejects)
+    - `Lab 05`: `25 / 25` Flash-Sale units sold (`0` negative inventory, `25` Transactional Outbox events)
+    - `Lab 06`: `200` messages published with `400` cross-pod subscriber deliveries
+    - `Lab 07`: `75` requests allowed (`25/window` across 3 tenants) + `125` overflow bursts blocked with `HTTP 429`
 
 ---
 
-## Companion Open-Source System Design References
+## Companion Open-Source Simulators & Learning References
 
-- [`ZeeshanAdilButt/system-design-labs`](https://github.com/ZeeshanAdilButt/system-design-labs) — Runnable Docker Compose microservice bottleneck labs.
-- [`rahulshettyacademy/SystemDesign`](https://github.com/rahulshettyacademy/SystemDesign) — E-commerce microservice architecture with `k6` load scripts.
-- [`luketn/docker-k6-grafana-influxdb`](https://github.com/luketn/docker-k6-grafana-influxdb) & [`MarcelMYSchmitt/api-loadtests-docker`](https://github.com/MarcelMYSchmitt/api-loadtests-docker) — Containerized `k6` + live Grafana dashboard templates.
-- [`donnemartin/system-design-primer`](https://github.com/donnemartin/system-design-primer) & [`ByteByteGoHq/system-design-101`](https://github.com/ByteByteGoHq/system-design-101) — Visual concept catalogs to pair with live `k6` simulations.
-- [`shafiktanbir/pgbouncer-rls-isolation-lab`](https://github.com/shafiktanbir/pgbouncer-rls-isolation-lab) — Companion PostgreSQL 16 + PgBouncer transaction-mode `FORCE ROW LEVEL SECURITY` & cursor-keyset `pg_toast` migration lab.
+We studied the best open-source simulators and load-testing educators across GitHub and YouTube and combined **visual capacity estimation (`>75%` saturation alerts)** with **real HTTP concurrency & `k6` verification**:
+- [`vijaygupta18/system-design-simulator`](https://github.com/vijaygupta18/system-design-simulator) & [`taeezx44/System-design-playground`](https://github.com/taeezx44/System-design-playground) — Visual architecture canvases with capacity scoring and `>75%` saturation warnings (inspiration for our built-in Capacity & Bottleneck Calculator on `:4300`).
+- [Fly.io Distributed Systems Challenges (`Maelstrom`)](https://fly.io/dist-sys/) — Fault-injected distributed systems verification.
+- [`ZeeshanAdilButt/system-design-labs`](https://github.com/ZeeshanAdilButt/system-design-labs) & [`rahulshettyacademy/SystemDesign`](https://github.com/rahulshettyacademy/SystemDesign) — Docker Compose microservice bottleneck & `k6` journey labs.
+- [`donnemartin/system-design-primer`](https://github.com/donnemartin/system-design-primer) & [`ByteByteGoHq/system-design-101`](https://github.com/ByteByteGoHq/system-design-101) — Visual concept catalogs.
+- [`shafiktanbir/pgbouncer-rls-isolation-lab`](https://github.com/shafiktanbir/pgbouncer-rls-isolation-lab) — Companion PostgreSQL 16 + PgBouncer `FORCE ROW LEVEL SECURITY` lab.

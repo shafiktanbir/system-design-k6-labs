@@ -10,31 +10,36 @@
         script: k6/load-test-all-labs.js
         output: -
 
-     scenarios: (100.00%) 3 scenarios, 115 max VUs, 10m34s max duration (incl. graceful stop):
+     scenarios: (100.00%) 4 scenarios, 135 max VUs, 10m34.2s max duration (incl. graceful stop):
               * x402_agent_credit_burst: 10 iterations for each of 40 VUs (maxDuration: 10m0s, exec: x402CreditBurst, gracefulStop: 30s)
-              * url_shortener_hot_reads: 50 looping VUs for 2.5s (exec: shortenerHotReads, startTime: 1.2s, gracefulStop: 30s)
-              * notification_ingest_burst: 12 iterations for each of 25 VUs (maxDuration: 10m0s, exec: notificationBurst, startTime: 4s, gracefulStop: 30s)
+              * url_shortener_hot_reads: 45 looping VUs for 2s (exec: shortenerHotReads, startTime: 1s, gracefulStop: 30s)
+              * ticket_and_flashsale_contention: 8 iterations for each of 25 VUs (maxDuration: 10m0s, exec: ticketAndFlashSaleBurst, startTime: 3.2s, gracefulStop: 30s)
+              * notify_chat_gateway_burst: 8 iterations for each of 25 VUs (maxDuration: 10m0s, exec: notifyChatGatewayBurst, startTime: 4.2s, gracefulStop: 30s)
 
 
-running (00m00.9s), 000/115 VUs, 400 complete and 0 interrupted iterations
-x402_agent_credit_burst   ✓ [ 100% ] 40 VUs   00m00.6s/10m0s  400/400 iters, 10 per VU
-url_shortener_hot_reads   • [   0% ] waiting  0.3s           
-notification_ingest_burst • [   0% ] waiting  3.1s           
+running (00m01.0s), 000/135 VUs, 400 complete and 0 interrupted iterations
+x402_agent_credit_burst        ✓ [ 100% ] 40 VUs   00m00.2s/10m0s  400/400 iters, 10 per VU
+url_shortener_hot_reads        • [   0% ] waiting  0.0s           
+ticket_and_flashsale_conten... • [   0% ] waiting  2.2s           
+notify_chat_gateway_burst      • [   0% ] waiting  3.2s           
 
-running (00m01.9s), 050/115 VUs, 1739 complete and 0 interrupted iterations
-x402_agent_credit_burst   ✓ [ 100% ] 40 VUs   00m00.6s/10m0s  400/400 iters, 10 per VU
-url_shortener_hot_reads     [  29% ] 50 VUs   0.7s/2.5s      
-notification_ingest_burst • [   0% ] waiting  2.1s           
+running (00m02.0s), 045/135 VUs, 10413 complete and 0 interrupted iterations
+x402_agent_credit_burst        ✓ [ 100% ] 40 VUs   00m00.2s/10m0s  400/400 iters, 10 per VU
+url_shortener_hot_reads          [  48% ] 45 VUs   1.0s/2s        
+ticket_and_flashsale_conten... • [   0% ] waiting  1.2s           
+notify_chat_gateway_burst      • [   0% ] waiting  2.2s           
 
-running (00m02.9s), 050/115 VUs, 3950 complete and 0 interrupted iterations
-x402_agent_credit_burst   ✓ [ 100% ] 40 VUs   00m00.6s/10m0s  400/400 iters, 10 per VU
-url_shortener_hot_reads     [  69% ] 50 VUs   1.7s/2.5s      
-notification_ingest_burst • [   0% ] waiting  1.1s           
+running (00m03.0s), 045/135 VUs, 23428 complete and 0 interrupted iterations
+x402_agent_credit_burst        ✓ [ 100% ] 40 VUs   00m00.2s/10m0s  400/400 iters, 10 per VU
+url_shortener_hot_reads          [  98% ] 45 VUs   2.0s/2s        
+ticket_and_flashsale_conten... • [   0% ] waiting  0.2s           
+notify_chat_gateway_burst      • [   0% ] waiting  1.2s           
 
-running (00m03.9s), 000/115 VUs, 6487 complete and 0 interrupted iterations
-x402_agent_credit_burst   ✓ [ 100% ] 40 VUs   00m00.6s/10m0s  400/400 iters, 10 per VU
-url_shortener_hot_reads   ✓ [ 100% ] 50 VUs   2.5s           
-notification_ingest_burst • [   0% ] waiting  0.1s           
+running (00m04.0s), 000/135 VUs, 24067 complete and 0 interrupted iterations
+x402_agent_credit_burst        ✓ [ 100% ] 40 VUs   00m00.2s/10m0s  400/400 iters, 10 per VU
+url_shortener_hot_reads        ✓ [ 100% ] 45 VUs   2s             
+ticket_and_flashsale_conten... ✓ [ 100% ] 25 VUs   00m00.1s/10m0s  200/200 iters, 8 per VU
+notify_chat_gateway_burst      • [   0% ] waiting  0.2s           
 
 
   █ THRESHOLDS 
@@ -43,7 +48,7 @@ notification_ingest_burst • [   0% ] waiting  0.1s
     ✓ 'rate==1.0' rate=100.00%
 
     http_req_duration
-    ✓ 'p(95)<150' p(95)=38.27ms
+    ✓ 'p(95)<150' p(95)=6.75ms
 
     http_req_failed
     ✓ 'rate==0.0' rate=0.00%
@@ -51,43 +56,54 @@ notification_ingest_burst • [   0% ] waiting  0.1s
 
   █ TOTAL RESULTS 
 
-    checks_total.......: 6791    1637.404811/s
-    checks_succeeded...: 100.00% 6791 out of 6791
-    checks_failed......: 0.00%   0 out of 6791
+    checks_total.......: 24877   5801.09232/s
+    checks_succeeded...: 100.00% 24877 out of 24877
+    checks_failed......: 0.00%   0 out of 24877
 
     ✓ setup reset 200
-    ✓ x402 deterministic 200 or 402
-    ✓ shortener 302 redirect
-    ✓ notification 202 accepted
-    ✓ zero oversell invariant (spent == $1,000.00 exact)
-    ✓ available balance never negative (== 0)
-    ✓ SHA-256 audit hash chain 100% intact across 400 concurrent tx
+    ✓ lab01 deterministic 200/402
+    ✓ lab02 shortener 302
+    ✓ lab04 seat hold 201/409
+    ✓ lab05 flash-sale 201/409
+    ✓ lab03 notify 202
+    ✓ lab06 chat 200
+    ✓ lab07 gateway 200/429
+    ✓ lab03 worker drain 200
+    ✓ lab01 zero oversell ($1,000.00 exact, balance == 0)
+    ✓ lab01 SHA-256 audit hash chain 100% intact (400 rows)
+    ✓ lab02 Singleflight zero DB pool exhaustion (1 DB query)
+    ✓ lab03 notifications deduplicated & 100% drained
+    ✓ lab04 Ticketmaster holds capped cleanly at 12 seats
+    ✓ lab05 E-Commerce flash sale sold exact 25/25 stock (0 negative)
+    ✓ lab06 Multi-pod chat fan-out delivered across pods
+    ✓ lab07 Sliding-window rate limiter blocked overflow bursts
 
     HTTP
-    http_req_duration..............: avg=20.69ms min=366.62µs med=17.28ms max=561.84ms p(90)=32.61ms p(95)=38.27ms
-      { expected_response:true }...: avg=20.69ms min=366.62µs med=17.28ms max=561.84ms p(90)=32.61ms p(95)=38.27ms
-    http_req_failed................: 0.00%  0 out of 6789
-    http_reqs......................: 6789   1636.922583/s
+    http_req_duration..............: avg=3.81ms min=162.71µs med=3.22ms max=168.73ms p(90)=5.85ms p(95)=6.75ms
+      { expected_response:true }...: avg=3.81ms min=162.71µs med=3.22ms max=168.73ms p(90)=5.85ms p(95)=6.75ms
+    http_req_failed................: 0.00%  0 out of 24870
+    http_reqs......................: 24870  5799.459984/s
 
     EXECUTION
-    iteration_duration.............: avg=21.2ms  min=540.74µs med=17.73ms max=562.53ms p(90)=33.15ms p(95)=38.92ms
-    iterations.....................: 6787   1636.440355/s
-    vus............................: 0      min=0         max=50 
-    vus_max........................: 115    min=115       max=115
+    iteration_duration.............: avg=4.01ms min=286.33µs med=3.34ms max=169ms    p(90)=6.04ms p(95)=6.97ms
+    iterations.....................: 24267  5658.845815/s
+    vus............................: 0      min=0          max=45 
+    vus_max........................: 135    min=135        max=135
 
     NETWORK
-    data_received..................: 2.2 MB 539 kB/s
-    data_sent......................: 719 kB 173 kB/s
+    data_received..................: 8.1 MB 1.9 MB/s
+    data_sent......................: 2.3 MB 540 kB/s
 
 
 
 
-running (00m04.1s), 000/115 VUs, 6787 complete and 0 interrupted iterations
-x402_agent_credit_burst   ✓ [ 100% ] 40 VUs  00m00.6s/10m0s  400/400 iters, 10 per VU
-url_shortener_hot_reads   ✓ [ 100% ] 50 VUs  2.5s           
-notification_ingest_burst ✓ [ 100% ] 25 VUs  00m00.1s/10m0s  300/300 iters, 12 per VU
+running (00m04.3s), 000/135 VUs, 24267 complete and 0 interrupted iterations
+x402_agent_credit_burst        ✓ [ 100% ] 40 VUs  00m00.2s/10m0s  400/400 iters, 10 per VU
+url_shortener_hot_reads        ✓ [ 100% ] 45 VUs  2s             
+ticket_and_flashsale_conten... ✓ [ 100% ] 25 VUs  00m00.1s/10m0s  200/200 iters, 8 per VU
+notify_chat_gateway_burst      ✓ [ 100% ] 25 VUs  00m00.1s/10m0s  200/200 iters, 8 per VU
 
-=== POST-BENCHMARK INVARIANT SNAPSHOT ===
+=== POST-BENCHMARK 7-LAB INVARIANT SNAPSHOT ===
 {
   "x402Ledger": {
     "naiveAvailableCents": 100000,
@@ -98,7 +114,7 @@ notification_ingest_burst ✓ [ 100% ] 25 VUs  00m00.1s/10m0s  300/300 iters, 12
     "auditChain": {
       "valid": true,
       "checkedRows": 400,
-      "headHash": "f650eb583deb7e77554da672499683c7526b9e0f2ec0d9ebaf9690e91d6c9f8d"
+      "headHash": "e703a01ad39e033a7c438e124ec363d2436ebbc9635da3b5ff1489fc913100d5"
     },
     "settledBatches": 0,
     "metrics": {
@@ -116,9 +132,72 @@ notification_ingest_burst ✓ [ 100% ] 25 VUs  00m00.1s/10m0s  300/300 iters, 12
     "peakDbConnections": 1,
     "totalDbQueries": 1,
     "poolExhaustedErrors": 0,
-    "cacheHits": 6061,
-    "singleflightCoalescedReads": 25,
-    "flushedAnalyticsCount": 0,
+    "cacheHits": 23422,
+    "singleflightCoalescedReads": 44,
+    "flushedAnalyticsCount": 23000,
     "cacheOffline": false
+  },
+  "notifications": {
+    "v0SentCount": 0,
+    "v0DuplicateSpamCount": 0,
+    "v0LostOnOutageCount": 0,
+    "ingested": 100,
+    "deduplicated": 100,
+    "deliveredCount": 100,
+    "retriedCount": 0,
+    "dlqCount": 0,
+    "replayedFromDlq": 0
+  },
+  "ticketmaster": {
+    "v0BookingsSucceeded": 0,
+    "v0DoubleBookedSeats": 0,
+    "v0DeadlocksDetected": 0,
+    "v1HoldsCreated": 12,
+    "v1LockContentionFastRejects": 188,
+    "v1ConfirmedOrders": 0,
+    "v1ExpiredHoldsReleased": 0
+  },
+  "ecommerce": {
+    "initialStock": 25,
+    "v0Stock": 25,
+    "v0OrdersCount": 0,
+    "v1AvailableStock": 0,
+    "v1ReservedStock": 0,
+    "v1SoldStock": 25,
+    "v1OutboxEvents": 25,
+    "stats": {
+      "catalogCacheReads": 0,
+      "v0OversoldUnits": 0,
+      "v0LeakedStockOnPaymentFail": 0,
+      "v1PaidOrders": 25,
+      "v1SoldOutRejects": 175,
+      "v1SagaCompensationsOnPaymentFail": 0,
+      "v1PodCrashExpiredReservationsSwept": 0,
+      "v1IdempotentReplays": 0
+    }
+  },
+  "realtimeChat": {
+    "v0Sent": 0,
+    "v0CrossPodDropped": 0,
+    "v1Published": 200,
+    "v1CrossPodDelivered": 400,
+    "v1CatchUpRecovered": 0
+  },
+  "rateLimiterGateway": {
+    "v0Allowed": 0,
+    "v0BoundaryBypassCount": 0,
+    "v0HealthyTenantStarved": 0,
+    "v1Allowed": 75,
+    "v1RateLimited429": 125
+  },
+  "uiSimulations": {
+    "runs": 0,
+    "lab01Approved": 0,
+    "lab02Coalesced": 0,
+    "lab03Delivered": 0,
+    "lab04Confirmed": 0,
+    "lab05Sold": 0,
+    "lab06Delivered": 0,
+    "lab07RateLimited": 0
   }
 }
