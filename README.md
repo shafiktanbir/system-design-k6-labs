@@ -1,6 +1,48 @@
-# Real-Time System Design Break-and-Fix `k6` Labs
+# System Design Flight Simulator: Zero-to-Senior Break-and-Fix `k6` & `K3s` Labs
 
-> **Plain-English Overview (For Founders, CTOs & Engineering Managers):** System design diagrams look clean on a whiteboard until 10,000 parallel requests hit a single database lock, cache key, or retry loop. This repository packages runnable **Break-and-Fix** simulations where each lab exposes an intentional `v0` production failure mode (double-spend TOCTOU races, hot-key cache stampede pool exhaustion, poison-message retry storms) side-by-side with its `v1` hardened architecture — verified continuously under multi-scenario **`k6`** load and `node:test` concurrency invariants.
+> **Built for Both Total Beginners & Senior Interview Prep:** System design diagrams look easy on a whiteboard until 10,000 concurrent requests hit one database lock, expired cache key, or retry loop. Clone this repo on any PC to learn from **zero prior system-design knowledge** using:
+> 1. **Plain-English Beginner Flight Manual** ([`docs/00-START-HERE-ZERO-TO-SENIOR.md`](./docs/00-START-HERE-ZERO-TO-SENIOR.md))
+> 2. **Interactive Terminal Flight Coach** (`npm run coach`) & **Browser Visual Simulator** (`npm start` -> `http://127.0.0.1:4300`)
+> 3. **Built-In AI Principal-Engineer Mentor** ([`AGENTS.md`](./AGENTS.md) & [`CLAUDE.md`](./CLAUDE.md) — open in Claude Code, Cursor, Antigravity, or Copilot and your AI automatically coaches and mock-interviews you!)
+> 4. **Local `K3s` Kubernetes & Grafana `k6` Chaos Setup Guide** ([`docs/01-INSTALL-TOOLS-AND-K3S-GUIDE.md`](./docs/01-INSTALL-TOOLS-AND-K3S-GUIDE.md) + `npm run env:check`)
+
+---
+
+## Start in 60 Seconds (Zero External NPM Packages Needed)
+
+Only **Node.js `20+`** is required to run the lessons, tests, and visual simulator:
+
+```bash
+git clone https://github.com/shafiktanbir/system-design-k6-labs.git
+cd system-design-k6-labs
+
+# 1. Check what optional tools (k6, Docker, kubectl, K3s) are on your PC
+npm run env:check
+
+# 2. Run the guided beginner-friendly CLI lessons (watches v0 crash & v1 fix live!)
+npm run coach
+npm run coach -- all
+
+# 3. Open the visual Break-and-Fix Browser Flight Simulator on http://127.0.0.1:4300
+npm start
+
+# 4. Run automated concurrency & cryptographic tests (+ optional 115-VU k6 load benchmark)
+npm test
+npm run bench:k6
+```
+
+---
+
+## Learning Path (From Zero Knowledge to Senior Interview Ready)
+
+| Step | Guide / Command | What You Master |
+| :--- | :--- | :--- |
+| **Step 0 (Zero Knowledge)** | [`docs/00-START-HERE-ZERO-TO-SENIOR.md`](./docs/00-START-HERE-ZERO-TO-SENIOR.md) | The **4-Room Restaurant Model**, 10-word plain-English dictionary (`P95`, `TOCTOU`, `Idempotency`, `Singleflight`, `Fail-Open/Closed`, `DLQ`, `Sharding`), and 7-day study plan |
+| **Step 1 (`Lab 01`)** | `npm run coach -- 1` · [`lab01-x402-credit-rail.mjs`](./src/labs/lab01-x402-credit-rail.mjs) | **Money & Double-Spend Prevention (`Fail-Closed`):** TOCTOU race (`v0`) vs. `Idempotency-Key`, `SET LOCAL` tenant isolation, atomic debit, **Ed25519 `x402` vouchers**, **SHA-256 hash-chained audit logs**, and batched settlement (`v1`) |
+| **Step 2 (`Lab 02`)** | `npm run coach -- 2` · [`lab02-url-shortener-stampede.mjs`](./src/labs/lab02-url-shortener-stampede.mjs) | **Read Storms & Cache Stampedes (`Fail-Open`):** 20-conn DB pool crash (`503`) vs. TTL jitter + **`Singleflight` Promise coalescing** (`150` misses -> `1` DB read) |
+| **Step 3 (`Lab 03`)** | `npm run coach -- 3` · [`lab03-notification-pipeline.mjs`](./src/labs/lab03-notification-pipeline.mjs) | **Async Queues & Reliability:** `202 Accepted` decoupling, producer retry dedup, 3-retry backoff, and **Dead-Letter Queue (`DLQ`)** replay |
+| **Step 4 (`k6` & `K3s`)** | [`docs/01-INSTALL-TOOLS-AND-K3S-GUIDE.md`](./docs/01-INSTALL-TOOLS-AND-K3S-GUIDE.md) · [`k8s/lab-deployment.yaml`](./k8s/lab-deployment.yaml) | Installing `k6` & local **`K3s` / `k3d` Kubernetes**, deploying 3 non-root pods with readiness probes, scaling replicas, and killing pods mid-load |
+| **Step 5 (Interviews)** | [`docs/FAMOUS_SYSTEM_DESIGN_PLAYBOOK.md`](./docs/FAMOUS_SYSTEM_DESIGN_PLAYBOOK.md) | **8 Famous Interviews = 6 Core Patterns:** Ticketmaster, E-Commerce Flash Sale, Payment Ledger, URL Shortener, Notifications, and WhatsApp / Live GPS |
 
 ---
 
@@ -8,9 +50,9 @@
 
 ```mermaid
 flowchart TD
-    Agents["Concurrent AI Agents & Users (k6 VUs)"] --> API["Stateless Node.js 22 Lab Server (:4300)"]
+    Agents["Concurrent AI Agents & Users (CLI Coach / Browser UI / k6 VUs)"] --> API["Stateless Node.js 22 Lab Pods (:4300 on Local PC or K3s)"]
 
-    subgraph Lab01["Lab 01: AI-Agent x402 Credit Rail (Fail-Closed Money)"]
+    subgraph Lab01["Lesson 1: AI-Agent x402 Credit Rail (Fail-Closed Money)"]
         API --> Shield["Fast Rate Shield & Hot Idempotency Cache"]
         Shield --> Policy["Deterministic Policy Interceptor (Per-Tx Cap, Merchant Allowlist, Retry Budget)"]
         Policy --> Ledger["Tenant-Scoped (SET LOCAL) Atomic Credit Debit + Payload-Hashed Idempotency-Key"]
@@ -18,13 +60,13 @@ flowchart TD
         Audit --> Voucher["Asymmetric Ed25519 x402 Voucher Signer -> Async Batched Base USDC Settlement"]
     end
 
-    subgraph Lab02["Lab 02: High-Read URL Shortener (Fail-Open Reads)"]
+    subgraph Lab02["Lesson 2: High-Read URL Shortener (Fail-Open Reads)"]
         API --> Cache["Read-Through Cache (Randomized TTL Jitter +-20%)"]
         Cache -- "Cold Miss Storm" --> SF["Singleflight In-Flight Promise Coalescing (150 Misses -> 1 DB Read)"]
         SF --> Pool["Bounded 20-Connection DB Pool + Async Click-Analytics Buffer"]
     end
 
-    subgraph Lab03["Lab 03: Resilient Notification Pipeline"]
+    subgraph Lab03["Lesson 3: Resilient Notification Pipeline"]
         API --> Ingest["202 Accepted Queue + Idempotency-Key Producer Dedup"]
         Ingest --> Worker["Bounded 3-Attempt Worker -> Dead-Letter Queue (DLQ) Quarantine & Replay"]
     end
@@ -32,41 +74,18 @@ flowchart TD
 
 ---
 
-## Included Break-and-Fix Simulations
+## Talk With Your AI Mentor (`AGENTS.md` / `CLAUDE.md`)
 
-| Lab | `v0` Naive Breakpoint (Proven in Tests) | `v1` Hardened Production Fix | Verified Invariant |
-| :--- | :--- | :--- | :--- |
-| **Lab 01: AI-Agent `x402` Credit Rail & Ledger** ([`lab01-x402-credit-rail.mjs`](./src/labs/lab01-x402-credit-rail.mjs)) | Non-atomic `READ -> await -> WRITE` (TOCTOU race) overspends `$100` credit line under 100 parallel `$25` agent calls | **Fail-closed (`503`)** degradation guard, deterministic policy middleware, `SET LOCAL` tenant isolation, payload-hashed `Idempotency-Key`, atomic per-borrower row lock debit, **Ed25519** `x402` voucher signing *after* commit, **SHA-256 hash-chained** immutable audit log, and batched Base USDC settlement | **`0.00%` overspend** (`4` exact `$25` approvals, `96` deterministic `402` rejects, `100/100` audit hashes intact) |
-| **Lab 02: Hot-Link URL Shortener** ([`lab02-url-shortener-stampede.mjs`](./src/labs/lab02-url-shortener-stampede.mjs)) | `150` concurrent cold-cache redirects exhaust a `20`-connection DB pool (`130` `HTTP 503` failures) | Randomized TTL jitter (`±20%`), **`Singleflight` Promise coalescing**, **fail-open** DB fallback when cache is offline, and buffered async analytics flush | **`150` concurrent misses collapsed into `1` DB query** (`0` `503` errors) |
-| **Lab 03: Multi-Channel Notification Pipeline** ([`lab03-notification-pipeline.mjs`](./src/labs/lab03-notification-pipeline.mjs)) | Synchronous provider calls block HTTP latency, duplicate on retries, and drop events on `500` outages | Fast `202 Accepted` queue ingestion, `Idempotency-Key` deduplication, bounded `3`-attempt retries, **Dead-Letter Queue (DLQ)** quarantine, and post-recovery replay | **`0` duplicate deliveries + `100%` DLQ recovery** |
-
----
-
-## Quick Start (Zero External NPM Dependencies)
-
-Requirements: **Node.js `>= 20`** (and **`k6`** for load benchmarks).
-
-```bash
-# 1. Run all Break-and-Fix concurrency & cryptographic invariant tests
-npm test
-
-# 2. Run multi-scenario k6 load benchmark (writes summary to evidence/k6-benchmark-summary.txt)
-npm run bench:k6
-
-# 3. Launch interactive browser Break-and-Fix simulator UI on http://127.0.0.1:4300
-npm start
-```
-
-### Interactive Browser Simulator (`http://127.0.0.1:4300`)
-Running `npm start` serves a zero-build dark-mode visual simulator at `http://127.0.0.1:4300` (plus Prometheus metrics at `/metrics`) where you can trigger:
-- **60x Parallel `$25` AI-Agent `x402` Payment Burst** (`v0` TOCTOU overspend vs. `v1` `$100.00` exact cap + SHA-256 audit chain verification)
-- **80x Cold-Cache URL Shortener Redirect Storm** (`v0` `503` pool collapse vs. `v1` `Singleflight` `1`-query coalescing)
+Open this cloned directory in **Claude Code, Antigravity, Cursor, GitHub Copilot, or Codex** and ask:
+- *"Check my PC tools with `npm run env:check` and help me set up `k6` or `K3s`."*
+- *"Teach me System Design from zero starting at Lesson 1, and quiz me before showing `v1`."*
+- *"Run a 15-minute mock System Design interview with me on Design Ticketmaster (or E-Commerce / Payment System / URL Shortener) and grade my spoken trade-offs."*
 
 ---
 
-## Observed Verification Evidence
+## Observed Verification Evidence (`npm test && npm run bench:k6`)
 
-Run locally on Node.js 22 + Grafana `k6` ([`evidence/k6-benchmark-summary.txt`](./evidence/k6-benchmark-summary.txt)):
+Full raw output: [`evidence/k6-benchmark-summary.txt`](./evidence/k6-benchmark-summary.txt)
 
 ```text
 ✔ Lab 01 (Breakpoint vs Fix): v0 Naive overspends massively under 100 parallel agent calls, while v1 Hardened enforces 0.00% overspend
@@ -76,7 +95,7 @@ Run locally on Node.js 22 + Grafana `k6` ([`evidence/k6-benchmark-summary.txt`](
 ✔ Lab 03: Notification Pipeline deduplicates producer retries, quarantines poison jobs in DLQ after 3 attempts, and replays cleanly
 ℹ pass 5 | fail 0
 
-█ TOTAL RESULTS (k6 Multi-Scenario Load)
+█ TOTAL RESULTS (k6 Multi-Scenario Load — 115 VUs)
   checks_total.......: 6791    1637.40/s (100.00% succeeded, 0 failed)
   http_req_duration..: med=17.28ms  p(90)=32.61ms  p(95)=38.27ms
   http_req_failed....: 0.00% (0 out of 6789)
@@ -87,12 +106,10 @@ Run locally on Node.js 22 + Grafana `k6` ([`evidence/k6-benchmark-summary.txt`](
 
 ---
 
-## Famous System Design Brainstorming Workbook & Community References
+## Companion Open-Source & Community System Design References
 
-- **Brainstorming Workbook (8 Famous Systems = 6 Core Patterns):** [`docs/FAMOUS_SYSTEM_DESIGN_PLAYBOOK.md`](./docs/FAMOUS_SYSTEM_DESIGN_PLAYBOOK.md) — covers **Ticketmaster Seat Booking**, **E-Commerce & Flash Sales**, **Payment Ledgers (`x402`/Stripe)**, **URL Shorteners**, **Notification & Webhook Pipelines**, and **Real-Time WebSocket Transit/Chat**.
-- **Companion Community & Open-Source Reference Repos:**
-  - [`ZeeshanAdilButt/system-design-labs`](https://github.com/ZeeshanAdilButt/system-design-labs) — Runnable Docker Compose microservice bottleneck labs (URL shortener, replicas, Redis, SQL/NoSQL).
-  - [`rahulshettyacademy/SystemDesign`](https://github.com/rahulshettyacademy/SystemDesign) — E-commerce microservice architecture with `k6` journey load scripts (search, cart, payment).
-  - [`luketn/docker-k6-grafana-influxdb`](https://github.com/luketn/docker-k6-grafana-influxdb) & [`MarcelMYSchmitt/api-loadtests-docker`](https://github.com/MarcelMYSchmitt/api-loadtests-docker) — Containerized `k6` + live Grafana bottleneck dashboard templates.
-  - [`donnemartin/system-design-primer`](https://github.com/donnemartin/system-design-primer) & [`ByteByteGoHq/system-design-101`](https://github.com/ByteByteGoHq/system-design-101) — Visual concept catalogs to pair with live `k6` Break-and-Fix benchmarks.
-  - [`shafiktanbir/pgbouncer-rls-isolation-lab`](https://github.com/shafiktanbir/pgbouncer-rls-isolation-lab) — Companion PostgreSQL 16 + PgBouncer transaction-mode `FORCE ROW LEVEL SECURITY` & cursor-keyset `pg_toast` migration lab.
+- [`ZeeshanAdilButt/system-design-labs`](https://github.com/ZeeshanAdilButt/system-design-labs) — Runnable Docker Compose microservice bottleneck labs.
+- [`rahulshettyacademy/SystemDesign`](https://github.com/rahulshettyacademy/SystemDesign) — E-commerce microservice architecture with `k6` load scripts.
+- [`luketn/docker-k6-grafana-influxdb`](https://github.com/luketn/docker-k6-grafana-influxdb) & [`MarcelMYSchmitt/api-loadtests-docker`](https://github.com/MarcelMYSchmitt/api-loadtests-docker) — Containerized `k6` + live Grafana dashboard templates.
+- [`donnemartin/system-design-primer`](https://github.com/donnemartin/system-design-primer) & [`ByteByteGoHq/system-design-101`](https://github.com/ByteByteGoHq/system-design-101) — Visual concept catalogs to pair with live `k6` simulations.
+- [`shafiktanbir/pgbouncer-rls-isolation-lab`](https://github.com/shafiktanbir/pgbouncer-rls-isolation-lab) — Companion PostgreSQL 16 + PgBouncer transaction-mode `FORCE ROW LEVEL SECURITY` & cursor-keyset `pg_toast` migration lab.
