@@ -43,9 +43,18 @@ Every giant software system on Earth (Netflix, Stripe, Amazon, Ticketmaster, Ube
 
 ---
 
-## Step 3: Your Gentle 7-Day Self-Study Plan (Ordered Easiest -> Capstone!)
+## Step 3: Visual Tour + Your Gentle 7-Day Self-Study Plan (Ordered Easiest -> Capstone!)
 
-You only need **Node.js 20+** on your PC (`0` external npm packages!). Start `npm start` (`http://127.0.0.1:4300`) alongside your terminal so you can click each day's button visually too:
+You only need **Node.js 20+** on your PC (`0` external npm packages!). Start `npm start` (`http://127.0.0.1:4300`) alongside your terminal so you can follow the 4-part loop visually on every lesson:
+
+1. **Test the Numbers First (`Step 1` Calculator on `:4300`):** Adjust `DAU` and `Read:Write Ratio` until you trigger the red **`>75%` Single-Node Postgres Saturation Alert**:
+   ![Step 1 Capacity Estimator Alert](./screenshots/01-step1-capacity-estimator-saturation-alert.png)
+2. **Compare Red `v0` Crash vs. Green `v1` Pass + Practice the 30-Second Spoken Answer:**
+   ![Step 2 Day 1 URL Shortener Stampede vs Singleflight](./screenshots/02-step2-day1-url-shortener-stampede-vs-singleflight.png)
+3. **Run the Guided Terminal Coach (`npm run coach`) & `135-VU` Grafana `k6` Verification (`npm run bench:k6`):**
+   ![Step 4 Terminal Coach and k6 135-VU Verification](./screenshots/04-step4-terminal-coach-and-k6-135vu-load-proof.png)
+
+### Day-by-Day Curriculum (`30 mins/day`)
 
 - **Day 1 (Gentle Start — 135 lines): `Lab 02` URL Shortener & Cache Stampede**
   Run `npm run coach -- 2`, click **`"Run Lab 02 (Cache Stampede)"`** on `http://127.0.0.1:4300`, and read [`src/labs/lab02-url-shortener-stampede.mjs`](../src/labs/lab02-url-shortener-stampede.mjs).

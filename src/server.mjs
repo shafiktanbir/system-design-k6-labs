@@ -333,6 +333,11 @@ export function createLabServer() {
         return res.end(dashboardHtml);
       }
 
+      if (req.method === "GET" && url.pathname === "/favicon.ico") {
+        res.writeHead(204);
+        return res.end();
+      }
+
       if (req.method === "GET" && (url.pathname === "/health" || url.pathname === "/healthz")) {
         return sendJson(res, 200, { ok: true, service: "system-design-k6-labs", labsCount: 7 });
       }

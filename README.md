@@ -31,6 +31,36 @@ npm run bench:k6
 
 ---
 
+## Guided Visual Walkthrough: How a Complete Beginner Learns System Design Step-by-Step
+
+Instead of memorizing abstract diagrams, every learner follows the exact **4-Step Flight Simulator Loop** below on their own PC:
+
+### Step 1 — Estimate Scale & Catch the Bottleneck Before Drawing Boxes (`http://127.0.0.1:4300`)
+Type `DAU`, `Actions/Day`, and `Read:Write Ratio` into the **Interactive Capacity & Bottleneck Calculator**. When peak writes push a single PostgreSQL node past **`75%` write capacity** (for example `130% BOTTLENECK WARNING`), the simulator highlights the exact physical limit and tells you which runnable lab (`Lab 01`–`Lab 07`) solves it:
+
+![Step 1: Interactive Capacity & Bottleneck Calculator catching a 130% PostgreSQL write saturation bottleneck](./docs/screenshots/01-step1-capacity-estimator-saturation-alert.png)
+
+### Step 2 — Day 1 Gentle Start: Break `v0` & Watch `v1` Fix It Side-by-Side (`Lab 02` Cache Stampede)
+Drag the **Tunable Parallel Traffic Burst** slider to `120 simultaneous requests` and click **`Run Lab 02 (Cache Stampede)`**:
+- **Red Card (`v0` Naive Code — CRASHED):** `100` users crash with `HTTP 503` as `20` identical cold-cache misses exhaust the PostgreSQL pool.
+- **Green Card (`v1` Hardened Code — PASSED):** `Singleflight` request coalescing collapses all `120` misses into **`1` DB query** (`119` shared reads, `0` crashes) — followed by a **30-Second Spoken Interview Answer** to practice out loud:
+
+![Step 2: Day 1 Lab 02 URL Shortener showing Red v0 503 Pool Crash vs Green v1 Singleflight 1-DB-Query Fix](./docs/screenshots/02-step2-day1-url-shortener-stampede-vs-singleflight.png)
+
+### Step 3 — Capstone Contention & Money Safety (`Lab 01` Payment Race + `SHA-256` Audit Chain)
+Fire `100` simultaneous `$25` payment requests against a strict **`$100.00` credit limit**:
+- **Red Card (`v0` Naive):** Approves all `100` (`$2,500.00` spent -> `$-2,400.00` double-spend disaster!).
+- **Green Card (`v1` Hardened):** Atomic row lock + `Idempotency-Key` approves exact `4` (`$100.00` spent, `$0.00` remaining), rejects `96` with `HTTP 402`, and verifies **`100 / 100` `SHA-256` hash-chained audit rows**:
+
+![Step 3: Capstone Lab 01 Payment Race showing $2,500 v0 double-spend vs exact $100.00 v1 atomic lock + SHA-256 audit chain](./docs/screenshots/03-step3-capstone-payment-race-and-audit-chain.png)
+
+### Step 4 — Guided CLI Coach + Real `135-VU` Grafana `k6` Load Proof (`~5,800 RPS`)
+Run `npm run coach -- 1..7` in your terminal to study any lab offline (and pair with your AI Mentor via [`AGENTS.md`](./AGENTS.md)), then prove all **7 hardened architectures** hold under **`135` concurrent Grafana `k6` Virtual Users (`24,877 / 24,877` checks `100.00%` PASS, `P95 = 6.75ms`)**:
+
+![Step 4: Terminal CLI Coach + 9/9 Unit Tests + 135-VU Grafana k6 100% Verification](./docs/screenshots/04-step4-terminal-coach-and-k6-135vu-load-proof.png)
+
+---
+
 ## All 7 Famous System Design Labs — What Broke in `v0`, What Changed in `v1` & *WHY*
 
 Every lab in [`src/labs/`](./src/labs/) runs a **Naive `v0` version** (the code most developers write first) side-by-side with a **Hardened `v1` version**:
