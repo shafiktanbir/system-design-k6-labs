@@ -1,24 +1,64 @@
 services:
-  lab-server:
-    build: .
+  postgres:
+    image: postgres:16-alpine
+    container_name: sd-labs-postgres
     environment:
-      - PORT=4300
-      - HOST=0.0.0.0
+      POSTGRES_USER: lab_admin
+      POSTGRES_PASSWORD: lab_admin_pass
+      POSTGRES_DB: sd_labs
     ports:
-      - "127.0.0.1:4300:4300"
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    command:
+      - "postgres"
+      - "-c"
+      - "max_connections=120"
+      - "-c"
+      - "deadlock_timeout=50ms"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lab_admin -d sd_labs"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  pgbouncer:
+    image: edoburu/pgbouncer:v1.23.1-p3
+    container_name: sd-labs-pgbouncer
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_NAME: sd_labs
+      DB_USER: lab_app
+      DB_PASSWORD: lab_app_pass
+      AUTH_TYPE: plain
+      POOL_MODE: transaction
+      MAX_CLIENT_CONN: "500"
+      DEFAULT_POOL_SIZE: "20"
+      IGNORE_STARTUP_PARAMETERS: extra_float_digits
+    ports:
+      - "127.0.0.1:6434:5432"
+
+  redis:
+    image: redis:7-alpine
+    container_name: sd-labs-redis
+    ports:
+      - "127.0.0.1:6384:6379"
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
 
   prometheus:
     image: prom/prometheus:v2.54.1
+    container_name: sd-labs-prometheus
+    profiles: ["monitoring"]
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     ports:
       - "127.0.0.1:9096:9090"
-    depends_on:
-      - lab-server
-
-  grafana:
-    image: grafana/grafana:11.2.0
-    ports:
-      - "127.0.0.1:3035:3000"
-    depends_on:
-      - prometheus

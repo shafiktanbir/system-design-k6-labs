@@ -10,36 +10,42 @@
         script: k6/load-test-all-labs.js
         output: -
 
-     scenarios: (100.00%) 4 scenarios, 135 max VUs, 10m34.2s max duration (incl. graceful stop):
-              * x402_agent_credit_burst: 10 iterations for each of 40 VUs (maxDuration: 10m0s, exec: x402CreditBurst, gracefulStop: 30s)
-              * url_shortener_hot_reads: 45 looping VUs for 2s (exec: shortenerHotReads, startTime: 1s, gracefulStop: 30s)
-              * ticket_and_flashsale_contention: 8 iterations for each of 25 VUs (maxDuration: 10m0s, exec: ticketAndFlashSaleBurst, startTime: 3.2s, gracefulStop: 30s)
-              * notify_chat_gateway_burst: 8 iterations for each of 25 VUs (maxDuration: 10m0s, exec: notifyChatGatewayBurst, startTime: 4.2s, gracefulStop: 30s)
+     scenarios: (100.00%) 4 scenarios, 120 max VUs, 10m34.6s max duration (incl. graceful stop):
+              * payment_x402_credit_burst: 6 iterations for each of 30 VUs (maxDuration: 10m0s, exec: paymentBurst, gracefulStop: 30s)
+              * url_shortener_hot_reads: 40 looping VUs for 2s (exec: shortenerHotReads, startTime: 1.2s, gracefulStop: 30s)
+              * ticket_and_flashsale_contention: 6 iterations for each of 25 VUs (maxDuration: 10m0s, exec: ticketAndFlashSaleBurst, startTime: 3.4s, gracefulStop: 30s)
+              * notify_chat_gateway_burst: 6 iterations for each of 25 VUs (maxDuration: 10m0s, exec: notifyChatGatewayBurst, startTime: 4.6s, gracefulStop: 30s)
 
 
-running (00m01.0s), 000/135 VUs, 400 complete and 0 interrupted iterations
-x402_agent_credit_burst        ✓ [ 100% ] 40 VUs   00m00.2s/10m0s  400/400 iters, 10 per VU
-url_shortener_hot_reads        • [   0% ] waiting  0.0s           
-ticket_and_flashsale_conten... • [   0% ] waiting  2.2s           
-notify_chat_gateway_burst      • [   0% ] waiting  3.2s           
+running (00m01.0s), 012/120 VUs, 147 complete and 0 interrupted iterations
+payment_x402_credit_burst        [  82% ] 30 VUs   00m00.9s/10m0s  147/180 iters, 6 per VU
+url_shortener_hot_reads        • [   0% ] waiting  0.3s           
+ticket_and_flashsale_conten... • [   0% ] waiting  2.5s           
+notify_chat_gateway_burst      • [   0% ] waiting  3.7s           
 
-running (00m02.0s), 045/135 VUs, 10413 complete and 0 interrupted iterations
-x402_agent_credit_burst        ✓ [ 100% ] 40 VUs   00m00.2s/10m0s  400/400 iters, 10 per VU
-url_shortener_hot_reads          [  48% ] 45 VUs   1.0s/2s        
-ticket_and_flashsale_conten... • [   0% ] waiting  1.2s           
-notify_chat_gateway_burst      • [   0% ] waiting  2.2s           
+running (00m02.0s), 040/120 VUs, 2164 complete and 0 interrupted iterations
+payment_x402_credit_burst      ✓ [ 100% ] 30 VUs   00m01.0s/10m0s  180/180 iters, 6 per VU
+url_shortener_hot_reads          [  33% ] 40 VUs   0.7s/2s        
+ticket_and_flashsale_conten... • [   0% ] waiting  1.5s           
+notify_chat_gateway_burst      • [   0% ] waiting  2.7s           
 
-running (00m03.0s), 045/135 VUs, 23428 complete and 0 interrupted iterations
-x402_agent_credit_burst        ✓ [ 100% ] 40 VUs   00m00.2s/10m0s  400/400 iters, 10 per VU
-url_shortener_hot_reads          [  98% ] 45 VUs   2.0s/2s        
-ticket_and_flashsale_conten... • [   0% ] waiting  0.2s           
-notify_chat_gateway_burst      • [   0% ] waiting  1.2s           
+running (00m03.0s), 040/120 VUs, 7590 complete and 0 interrupted iterations
+payment_x402_credit_burst      ✓ [ 100% ] 30 VUs   00m01.0s/10m0s  180/180 iters, 6 per VU
+url_shortener_hot_reads          [  83% ] 40 VUs   1.7s/2s        
+ticket_and_flashsale_conten... • [   0% ] waiting  0.5s           
+notify_chat_gateway_burst      • [   0% ] waiting  1.7s           
 
-running (00m04.0s), 000/135 VUs, 24067 complete and 0 interrupted iterations
-x402_agent_credit_burst        ✓ [ 100% ] 40 VUs   00m00.2s/10m0s  400/400 iters, 10 per VU
-url_shortener_hot_reads        ✓ [ 100% ] 45 VUs   2s             
-ticket_and_flashsale_conten... ✓ [ 100% ] 25 VUs   00m00.1s/10m0s  200/200 iters, 8 per VU
-notify_chat_gateway_burst      • [   0% ] waiting  0.2s           
+running (00m04.0s), 000/120 VUs, 10143 complete and 0 interrupted iterations
+payment_x402_credit_burst      ✓ [ 100% ] 30 VUs   00m01.0s/10m0s  180/180 iters, 6 per VU
+url_shortener_hot_reads        ✓ [ 100% ] 40 VUs   2s             
+ticket_and_flashsale_conten... ✓ [ 100% ] 25 VUs   00m00.2s/10m0s  150/150 iters, 6 per VU
+notify_chat_gateway_burst      • [   0% ] waiting  0.7s           
+
+running (00m05.0s), 000/120 VUs, 10293 complete and 0 interrupted iterations
+payment_x402_credit_burst      ✓ [ 100% ] 30 VUs  00m01.0s/10m0s  180/180 iters, 6 per VU
+url_shortener_hot_reads        ✓ [ 100% ] 40 VUs  2s             
+ticket_and_flashsale_conten... ✓ [ 100% ] 25 VUs  00m00.2s/10m0s  150/150 iters, 6 per VU
+notify_chat_gateway_burst      ✓ [ 100% ] 25 VUs  00m00.2s/10m0s  150/150 iters, 6 per VU
 
 
   █ THRESHOLDS 
@@ -48,7 +54,7 @@ notify_chat_gateway_burst      • [   0% ] waiting  0.2s
     ✓ 'rate==1.0' rate=100.00%
 
     http_req_duration
-    ✓ 'p(95)<150' p(95)=6.75ms
+    ✓ 'p(95)<350' p(95)=18.48ms
 
     http_req_failed
     ✓ 'rate==0.0' rate=0.00%
@@ -56,148 +62,403 @@ notify_chat_gateway_burst      • [   0% ] waiting  0.2s
 
   █ TOTAL RESULTS 
 
-    checks_total.......: 24877   5801.09232/s
-    checks_succeeded...: 100.00% 24877 out of 24877
-    checks_failed......: 0.00%   0 out of 24877
+    checks_total.......: 10756   2097.234659/s
+    checks_succeeded...: 100.00% 10756 out of 10756
+    checks_failed......: 0.00%   0 out of 10756
 
-    ✓ setup reset 200
-    ✓ lab01 deterministic 200/402
-    ✓ lab02 shortener 302
+    ✓ setup real Postgres + Redis reset 200
+    ✓ lab01 real Postgres+Redis 200/402
+    ✓ lab02 Redis+Singleflight 302
     ✓ lab04 seat hold 201/409
     ✓ lab05 flash-sale 201/409
     ✓ lab03 notify 202
     ✓ lab06 chat 200
-    ✓ lab07 gateway 200/429
-    ✓ lab03 worker drain 200
-    ✓ lab01 zero oversell ($1,000.00 exact, balance == 0)
-    ✓ lab01 SHA-256 audit hash chain 100% intact (400 rows)
-    ✓ lab02 Singleflight zero DB pool exhaustion (1 DB query)
-    ✓ lab03 notifications deduplicated & 100% drained
-    ✓ lab04 Ticketmaster holds capped cleanly at 12 seats
-    ✓ lab05 E-Commerce flash sale sold exact 25/25 stock (0 negative)
-    ✓ lab06 Multi-pod chat fan-out delivered across pods
-    ✓ lab07 Sliding-window rate limiter blocked overflow bursts
+    ✓ lab07 Redis Lua gateway 200/429
+    ✓ lab01 outbox batch worker 200
+    ✓ lab02 click batch flush 200
+    ✓ lab03 notification flush 200
+    ✓ lab01 real Postgres balance == 0 & $1,000.00 exact spent
+    ✓ lab01 real Postgres SHA-256 audit hash chain 100% intact (180 rows)
+    ✓ lab01 outbox settled all 100 vouchers
+    ✓ lab02 Singleflight collapsed cold misses into 1 Postgres SELECT
+    ✓ lab03 Redis SET NX deduplicated retries & flushed to Postgres
+    ✓ lab04 Ticketmaster held exact 12/12 Postgres seats (0 double-booked)
+    ✓ lab05 E-Commerce sold exact 25/25 Postgres units + 25 Outbox events
+    ✓ lab06 Redis Pub/Sub delivered across Pod-A & Pod-B + persisted in Postgres
+    ✓ lab07 Redis Lua ZSET capped 3 tenants at 20 reqs each (60 allowed, 90 429s, 0 SQL rows)
 
     HTTP
-    http_req_duration..............: avg=3.81ms min=162.71µs med=3.22ms max=168.73ms p(90)=5.85ms p(95)=6.75ms
-      { expected_response:true }...: avg=3.81ms min=162.71µs med=3.22ms max=168.73ms p(90)=5.85ms p(95)=6.75ms
-    http_req_failed................: 0.00%  0 out of 24870
-    http_reqs......................: 24870  5799.459984/s
+    http_req_duration..............: avg=10.03ms min=280.36µs med=6.43ms max=734.46ms p(90)=14.34ms p(95)=18.48ms
+      { expected_response:true }...: avg=10.03ms min=280.36µs med=6.43ms max=734.46ms p(90)=14.34ms p(95)=18.48ms
+    http_req_failed................: 0.00%  0 out of 10748
+    http_reqs......................: 10748  2095.674797/s
 
     EXECUTION
-    iteration_duration.............: avg=4.01ms min=286.33µs med=3.34ms max=169ms    p(90)=6.04ms p(95)=6.97ms
-    iterations.....................: 24267  5658.845815/s
-    vus............................: 0      min=0          max=45 
-    vus_max........................: 135    min=135        max=135
+    iteration_duration.............: avg=10.61ms min=834.4µs  med=6.61ms max=736.4ms  p(90)=15.01ms p(95)=20.26ms
+    iterations.....................: 10293  2006.957638/s
+    vus............................: 0      min=0          max=40 
+    vus_max........................: 120    min=120        max=120
 
     NETWORK
-    data_received..................: 8.1 MB 1.9 MB/s
-    data_sent......................: 2.3 MB 540 kB/s
+    data_received..................: 4.1 MB 790 kB/s
+    data_sent......................: 1.1 MB 211 kB/s
 
 
 
 
-running (00m04.3s), 000/135 VUs, 24267 complete and 0 interrupted iterations
-x402_agent_credit_burst        ✓ [ 100% ] 40 VUs  00m00.2s/10m0s  400/400 iters, 10 per VU
-url_shortener_hot_reads        ✓ [ 100% ] 45 VUs  2s             
-ticket_and_flashsale_conten... ✓ [ 100% ] 25 VUs  00m00.1s/10m0s  200/200 iters, 8 per VU
-notify_chat_gateway_burst      ✓ [ 100% ] 25 VUs  00m00.1s/10m0s  200/200 iters, 8 per VU
+running (00m05.1s), 000/120 VUs, 10293 complete and 0 interrupted iterations
+payment_x402_credit_burst      ✓ [ 100% ] 30 VUs  00m01.0s/10m0s  180/180 iters, 6 per VU
+url_shortener_hot_reads        ✓ [ 100% ] 40 VUs  2s             
+ticket_and_flashsale_conten... ✓ [ 100% ] 25 VUs  00m00.2s/10m0s  150/150 iters, 6 per VU
+notify_chat_gateway_burst      ✓ [ 100% ] 25 VUs  00m00.2s/10m0s  150/150 iters, 6 per VU
 
-=== POST-BENCHMARK 7-LAB INVARIANT SNAPSHOT ===
+=== POST-BENCHMARK REAL POSTGRES 16 + REDIS 7 SNAPSHOT ===
 {
-  "x402Ledger": {
-    "naiveAvailableCents": 100000,
-    "naiveTotalSpentCents": 0,
-    "hardenedAvailableCents": 0,
-    "hardenedLimitCents": 100000,
-    "hardenedTotalSpentCents": 100000,
+  "podId": "pod-a",
+  "lab01": {
+    "balanceCents": 0,
+    "creditLimitCents": 100000,
+    "totalSpentCents": 100000,
     "auditChain": {
       "valid": true,
-      "checkedRows": 400,
-      "headHash": "e703a01ad39e033a7c438e124ec363d2436ebbc9635da3b5ff1489fc913100d5"
+      "checkedRows": 180,
+      "headHash": "c1b91791d0b958e79e7f9c090d782ec71e9be1176e84369f8b86241e588d9d10"
     },
-    "settledBatches": 0,
+    "outboxByStatus": {
+      "SETTLED": 100
+    },
     "metrics": {
-      "v0ApprovedCount": 0,
-      "v1ApprovedCount": 100,
-      "v1IdempotentHits": 0,
-      "v1RateLimited": 0,
-      "v1FailClosedRejects": 0,
-      "v1InsufficientCreditRejects": 300,
-      "v1PolicyRejects": 0
+      "stage1DoubleSpendApprovals": 0,
+      "stage2Approved": 100,
+      "stage2Rejected402": 80,
+      "stage2IdempotentReplays": 0,
+      "stage2RlsBlocked": 0,
+      "stage3RedisIdemCacheHits": 0,
+      "stage3RedisRateLimited429": 0,
+      "stage3OutboxSettled": 100
     }
   },
-  "urlShortener": {
-    "activeDbConnections": 0,
-    "peakDbConnections": 1,
-    "totalDbQueries": 1,
-    "poolExhaustedErrors": 0,
-    "cacheHits": 23422,
-    "singleflightCoalescedReads": 44,
-    "flushedAnalyticsCount": 23000,
-    "cacheOffline": false
-  },
-  "notifications": {
-    "v0SentCount": 0,
-    "v0DuplicateSpamCount": 0,
-    "v0LostOnOutageCount": 0,
-    "ingested": 100,
-    "deduplicated": 100,
-    "deliveredCount": 100,
-    "retriedCount": 0,
-    "dlqCount": 0,
-    "replayedFromDlq": 0
-  },
-  "ticketmaster": {
-    "v0BookingsSucceeded": 0,
-    "v0DoubleBookedSeats": 0,
-    "v0DeadlocksDetected": 0,
-    "v1HoldsCreated": 12,
-    "v1LockContentionFastRejects": 188,
-    "v1ConfirmedOrders": 0,
-    "v1ExpiredHoldsReleased": 0
-  },
-  "ecommerce": {
-    "initialStock": 25,
-    "v0Stock": 25,
-    "v0OrdersCount": 0,
-    "v1AvailableStock": 0,
-    "v1ReservedStock": 0,
-    "v1SoldStock": 25,
-    "v1OutboxEvents": 25,
+  "lab02": {
+    "shortUrlsTable": [
+      {
+        "code": "docs",
+        "clicks": "0"
+      },
+      {
+        "code": "hot",
+        "clicks": "0"
+      }
+    ],
+    "clickEventsByStage": {
+      "stage3": 1000
+    },
     "stats": {
-      "catalogCacheReads": 0,
-      "v0OversoldUnits": 0,
-      "v0LeakedStockOnPaymentFail": 0,
-      "v1PaidOrders": 25,
-      "v1SoldOutRejects": 175,
-      "v1SagaCompensationsOnPaymentFail": 0,
-      "v1PodCrashExpiredReservationsSwept": 0,
-      "v1IdempotentReplays": 0
+      "stage1Http503PoolTimeouts": 0,
+      "stage1DbQueries": 0,
+      "stage2DbQueries": 0,
+      "stage3RedisHits": 9805,
+      "stage3SingleflightCoalesced": 7,
+      "stage3DbQueries": 1,
+      "stage3FailOpenFallbacks": 0,
+      "stage3FlushedAnalyticsClicks": 1000
     }
   },
-  "realtimeChat": {
-    "v0Sent": 0,
-    "v0CrossPodDropped": 0,
-    "v1Published": 200,
-    "v1CrossPodDelivered": 400,
-    "v1CatchUpRecovered": 0
+  "lab03": {
+    "countsByStatus": {
+      "DELIVERED": 75
+    },
+    "recentDelivered": [
+      {
+        "id": "1",
+        "recipient": "u_112@test.com",
+        "template": "receipt",
+        "priority": 10,
+        "status": "DELIVERED"
+      },
+      {
+        "id": "2",
+        "recipient": "u_120@test.com",
+        "template": "receipt",
+        "priority": 10,
+        "status": "DELIVERED"
+      },
+      {
+        "id": "3",
+        "recipient": "u_105@test.com",
+        "template": "receipt",
+        "priority": 10,
+        "status": "DELIVERED"
+      },
+      {
+        "id": "4",
+        "recipient": "u_116@test.com",
+        "template": "receipt",
+        "priority": 10,
+        "status": "DELIVERED"
+      },
+      {
+        "id": "5",
+        "recipient": "u_106@test.com",
+        "template": "receipt",
+        "priority": 10,
+        "status": "DELIVERED"
+      },
+      {
+        "id": "6",
+        "recipient": "u_103@test.com",
+        "template": "receipt",
+        "priority": 10,
+        "status": "DELIVERED"
+      },
+      {
+        "id": "7",
+        "recipient": "u_115@test.com",
+        "template": "receipt",
+        "priority": 10,
+        "status": "DELIVERED"
+      },
+      {
+        "id": "8",
+        "recipient": "u_102@test.com",
+        "template": "receipt",
+        "priority": 10,
+        "status": "DELIVERED"
+      },
+      {
+        "id": "9",
+        "recipient": "u_117@test.com",
+        "template": "receipt",
+        "priority": 10,
+        "status": "DELIVERED"
+      },
+      {
+        "id": "10",
+        "recipient": "u_111@test.com",
+        "template": "receipt",
+        "priority": 10,
+        "status": "DELIVERED"
+      },
+      {
+        "id": "11",
+        "recipient": "u_93@test.com",
+        "template": "receipt",
+        "priority": 10,
+        "status": "DELIVERED"
+      },
+      {
+        "id": "12",
+        "recipient": "u_107@test.com",
+        "template": "receipt",
+        "priority": 10,
+        "status": "DELIVERED"
+      },
+      {
+        "id": "13",
+        "recipient": "u_108@test.com",
+        "template": "receipt",
+        "priority": 10,
+        "status": "DELIVERED"
+      },
+      {
+        "id": "14",
+        "recipient": "u_100@test.com",
+        "template": "receipt",
+        "priority": 10,
+        "status": "DELIVERED"
+      },
+      {
+        "id": "15",
+        "recipient": "u_81@test.com",
+        "template": "receipt",
+        "priority": 10,
+        "status": "DELIVERED"
+      },
+      {
+        "id": "16",
+        "recipient": "u_101@test.com",
+        "template": "receipt",
+        "priority": 10,
+        "status": "DELIVERED"
+      },
+      {
+        "id": "17",
+        "recipient": "u_98@test.com",
+        "template": "receipt",
+        "priority": 10,
+        "status": "DELIVERED"
+      },
+      {
+        "id": "18",
+        "recipient": "u_114@test.com",
+        "template": "receipt",
+        "priority": 10,
+        "status": "DELIVERED"
+      },
+      {
+        "id": "19",
+        "recipient": "u_99@test.com",
+        "template": "receipt",
+        "priority": 10,
+        "status": "DELIVERED"
+      },
+      {
+        "id": "20",
+        "recipient": "u_104@test.com",
+        "template": "receipt",
+        "priority": 10,
+        "status": "DELIVERED"
+      }
+    ],
+    "stats": {
+      "stage1SyncDelivered": 0,
+      "stage1LostOnOutage": 0,
+      "stage2Accepted": 0,
+      "stage2Deduplicated": 0,
+      "stage2DrainedDelivered": 0,
+      "stage2MovedToDlq": 0,
+      "stage2ReplayedFromDlq": 0,
+      "stage3RedisAccepted": 75,
+      "stage3RedisDeduplicated": 75
+    }
   },
-  "rateLimiterGateway": {
-    "v0Allowed": 0,
-    "v0BoundaryBypassCount": 0,
-    "v0HealthyTenantStarved": 0,
-    "v1Allowed": 75,
-    "v1RateLimited429": 125
+  "lab04": {
+    "seats": [
+      {
+        "seat_id": "A01",
+        "status": "HELD",
+        "held_by": "fan_72_0",
+        "booked_by": null
+      },
+      {
+        "seat_id": "A02",
+        "status": "HELD",
+        "held_by": "fan_97_0",
+        "booked_by": null
+      },
+      {
+        "seat_id": "A03",
+        "status": "HELD",
+        "held_by": "fan_86_0",
+        "booked_by": null
+      },
+      {
+        "seat_id": "A04",
+        "status": "HELD",
+        "held_by": "fan_75_0",
+        "booked_by": null
+      },
+      {
+        "seat_id": "A05",
+        "status": "HELD",
+        "held_by": "fan_88_0",
+        "booked_by": null
+      },
+      {
+        "seat_id": "A06",
+        "status": "HELD",
+        "held_by": "fan_77_0",
+        "booked_by": null
+      },
+      {
+        "seat_id": "A07",
+        "status": "HELD",
+        "held_by": "fan_90_0",
+        "booked_by": null
+      },
+      {
+        "seat_id": "A08",
+        "status": "HELD",
+        "held_by": "fan_91_0",
+        "booked_by": null
+      },
+      {
+        "seat_id": "A09",
+        "status": "HELD",
+        "held_by": "fan_80_0",
+        "booked_by": null
+      },
+      {
+        "seat_id": "A10",
+        "status": "HELD",
+        "held_by": "fan_92_1",
+        "booked_by": null
+      },
+      {
+        "seat_id": "A11",
+        "status": "HELD",
+        "held_by": "fan_82_0",
+        "booked_by": null
+      },
+      {
+        "seat_id": "A12",
+        "status": "HELD",
+        "held_by": "fan_95_0",
+        "booked_by": null
+      }
+    ],
+    "stage1DoubleBookedSeats": [],
+    "stage2DoubleBookedSeats": [],
+    "stats": {
+      "stage1PostgresDeadlocks40P01": 0,
+      "stage1BookingsWritten": 0,
+      "stage2HoldsCreated": 12,
+      "stage2NowaitFastRejects55P03": 0,
+      "stage2AlreadyTakenRejects": 0,
+      "stage2ConfirmedBookings": 0,
+      "stage2ExpiredHoldsSwept": 0,
+      "stage3RedisShieldFastRejects": 138,
+      "stage3SeatMapCacheHits": 0
+    }
   },
-  "uiSimulations": {
-    "runs": 0,
-    "lab01Approved": 0,
-    "lab02Coalesced": 0,
-    "lab03Delivered": 0,
-    "lab04Confirmed": 0,
-    "lab05Sold": 0,
-    "lab06Delivered": 0,
-    "lab07RateLimited": 0
+  "lab05": {
+    "availableQty": 0,
+    "reservedQty": 0,
+    "soldQty": 25,
+    "redisFlashGateStock": 0,
+    "outboxEventsCount": 25,
+    "stats": {
+      "stage1NegativeOversoldOrders": 0,
+      "stage1LeakedStockOnDeclinedCard": 0,
+      "stage2PaidOrders": 25,
+      "stage2SoldOutRejects": 0,
+      "stage2SagaCompensations": 0,
+      "stage2PodCrashReservationsSwept": 0,
+      "stage3CatalogCacheHits": 0,
+      "stage3RedisGateFastSoldOutRejects": 125,
+      "stage3PaidOrders": 25
+    }
+  },
+  "lab06": {
+    "persistedByStage": {
+      "stage3": 150
+    },
+    "connectedPodA": [
+      "alice"
+    ],
+    "connectedPodB": [
+      "bob"
+    ],
+    "stats": {
+      "stage1Published": 0,
+      "stage1CrossPodMissed": 0,
+      "stage2PgNotifyPublished": 0,
+      "stage2PgNotifyCrossPodDelivered": 0,
+      "stage3RedisPubSubPublished": 150,
+      "stage3RedisPubSubCrossPodDelivered": 150,
+      "offlineCursorSyncedCount": 0
+    }
+  },
+  "lab07": {
+    "postgresFixedBucketRows": 0,
+    "postgresSlidingLogRows": 0,
+    "stats": {
+      "stage1Allowed": 0,
+      "stage1BoundaryBypassCount": 0,
+      "stage1HealthyNeighborStarved503": 0,
+      "stage2SqlAllowed": 0,
+      "stage2SqlRateLimited429": 0,
+      "stage3RedisLuaAllowed": 60,
+      "stage3RedisLuaRateLimited429": 90
+    }
   }
 }

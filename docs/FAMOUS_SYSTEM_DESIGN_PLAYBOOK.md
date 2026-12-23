@@ -3,22 +3,22 @@
 > **How to Use This Workbook:** Do **not** memorize 50 separate architectures. Nearly every famous System Design interview question is just **one of 7 core bottleneck patterns** wearing a different business costume. For each system below:
 > 1. Cover the solution bullets and spend **10 minutes** sketching on blank paper using **The 4-Step Blank-Paper Interview Routine** (*Numbers -> Data Table -> Happy-Path Flow -> Where It Breaks at 100x*, from [`00-START-HERE-ZERO-TO-SENIOR.md`](./00-START-HERE-ZERO-TO-SENIOR.md)).
 > 2. Compare your sketch against the **Bottleneck & Principal Engineer Fix**.
-> 3. Run the matching runnable lab right inside [`../src/labs/`](../src/labs/) (`npm run coach -- 1..7`) to watch `v0` break and `v1` hold under concurrent load.
+> 3. Run the matching runnable 3-Stage Real-DB lab inside [`../labs/`](../labs/) (`npm run coach -- 1..7`) to watch `Stage 1` break real PostgreSQL, `Stage 2` fix SQL ACID invariants, and `Stage 3` scale with Redis 7 Lua/PubSub.
 
 ---
 
-## Pattern Map: 8 Famous Interviews -> Runnable Code Labs in This Repo
+## Pattern Map: 8 Famous Interviews -> Runnable 3-Stage Real-DB Labs & Branches
 
-| Famous Interview Prompt | Core Distributed Pattern | Runnable Lab in This Repo |
+| Famous Interview Prompt | Core Distributed Pattern | Runnable 3-Stage Lab & Scaling Guide |
 | :--- | :--- | :--- |
-| **1. Ticketmaster / Movie & Bus Seat Booking** | **Scarcity Lock + Deterministic Lock Ordering + Hold TTL** | **[`Lab 04`](../src/labs/lab04-ticketmaster-seat-booking.mjs)** (`npm run coach -- 4`) |
-| **2. E-Commerce & Flash-Sale Checkout (Amazon / Sneaker Drop)** | **Decoupled Catalog Cache + Atomic Reserve + Compensating Saga + Outbox** | **[`Lab 05`](../src/labs/lab05-ecommerce-flash-sale-saga.mjs)** (`npm run coach -- 5`) |
-| **3. Payment System / Wallet / AI-Agent Credit Rail** | **Idempotent ACID Ledger + Fail-Closed + Hash-Chained Audit** | **[`Lab 01`](../src/labs/lab01-x402-credit-rail.mjs)** (`npm run coach -- 1`) |
-| **4. URL Shortener / Pastebin (Bitly)** | **100:1 Read Cache + TTL Jitter + Singleflight Stampede Guard** | **[`Lab 02`](../src/labs/lab02-url-shortener-stampede.mjs)** (`npm run coach -- 2`) |
-| **5. Notification System & Webhook Delivery (Twilio / Resend)** | **Async Priority Queue + Dedup + Backoff + DLQ Replay** | **[`Lab 03`](../src/labs/lab03-notification-pipeline.mjs)** (`npm run coach -- 3`) |
-| **6. WhatsApp Chat / Uber & Bus Live Location** | **Stateful WebSockets + Pub/Sub Backplane + Sequence Cursor** | **[`Lab 06`](../src/labs/lab06-whatsapp-realtime-chat-fanout.mjs)** (`npm run coach -- 6`) |
-| **7. Distributed API Gateway & Rate Limiter (Cloudflare / Stripe)** | **Atomic Sliding-Window / Token-Bucket + Per-Tenant Bulkhead** | **[`Lab 07`](../src/labs/lab07-distributed-rate-limiter-gateway.mjs)** (`npm run coach -- 7`) |
-| **8. Multi-Tenant B2B SaaS (Healthcare / Fintech)** | **PgBouncer Transaction Pooling + `SET LOCAL` + `FORCE RLS`** | **[`Lab 01`](../src/labs/lab01-x402-credit-rail.mjs)** + [`pgbouncer-rls-isolation-lab`](https://github.com/shafiktanbir/pgbouncer-rls-isolation-lab) |
+| **1. Ticketmaster / Movie & Bus Seat Booking** | **Scarcity Lock + `ORDER BY seat_id ASC FOR UPDATE NOWAIT` + Redis Lua Pre-Hold** | **[`Lab 04`](../labs/lab04-ticketmaster-booking/lab.mjs)** · [`Guide`](../labs/lab04-ticketmaster-booking/PRINCIPAL_AI_SCALING_GUIDE.md) (`branch: lab-04-ticketmaster-booking`) |
+| **2. E-Commerce & Flash-Sale Checkout (Amazon / Sneaker Drop)** | **Conditional SQL Reserve + Compensating Saga + Outbox + Redis Lua Stock Gate** | **[`Lab 05`](../labs/lab05-ecommerce-flash-sale/lab.mjs)** · [`Guide`](../labs/lab05-ecommerce-flash-sale/PRINCIPAL_AI_SCALING_GUIDE.md) (`branch: lab-05-ecommerce-flash-sale`) |
+| **3. Payment System / Wallet / AI-Agent Credit Rail** | **PgBouncer `FORCE RLS` + Idempotent ACID Ledger + SHA-256 Audit + Redis Lua Shield** | **[`Lab 01`](../labs/lab01-payment-ledger/lab.mjs)** · [`Guide`](../labs/lab01-payment-ledger/PRINCIPAL_AI_SCALING_GUIDE.md) (`branch: lab-01-payment-ledger`) |
+| **4. URL Shortener / Pastebin (Bitly)** | **Append-Only Clicks + Redis `±20%` TTL Jitter + `Singleflight` Coalescing** | **[`Lab 02`](../labs/lab02-url-shortener/lab.mjs)** · [`Guide`](../labs/lab02-url-shortener/PRINCIPAL_AI_SCALING_GUIDE.md) (`branch: lab-02-url-shortener`) |
+| **5. Notification System & Webhook Delivery (Twilio / Resend)** | **Postgres `FOR UPDATE SKIP LOCKED` Priority Queue + DLQ + Redis Token Bucket** | **[`Lab 03`](../labs/lab03-notification-engine/lab.mjs)** · [`Guide`](../labs/lab03-notification-engine/PRINCIPAL_AI_SCALING_GUIDE.md) (`branch: lab-03-notification-engine`) |
+| **6. WhatsApp Chat / Uber & Bus Live Location** | **Postgres `LISTEN/NOTIFY` -> Redis `PUBLISH/PSUBSCRIBE` + `BIGSERIAL seq` Cursor** | **[`Lab 06`](../labs/lab06-realtime-chat-fanout/lab.mjs)** · [`Guide`](../labs/lab06-realtime-chat-fanout/PRINCIPAL_AI_SCALING_GUIDE.md) (`branch: lab-06-realtime-chat-fanout`) |
+| **7. Distributed API Gateway & Rate Limiter (Cloudflare / Stripe)** | **Atomic Redis 7 Lua Sliding-Window `ZSET` + Per-Tenant Bulkhead** | **[`Lab 07`](../labs/lab07-api-gateway-rate-limiter/lab.mjs)** · [`Guide`](../labs/lab07-api-gateway-rate-limiter/PRINCIPAL_AI_SCALING_GUIDE.md) (`branch: lab-07-api-gateway-rate-limiter`) |
+| **8. Multi-Tenant B2B SaaS (Healthcare / Fintech)** | **PgBouncer Transaction Pooling + `SET LOCAL` + `FORCE ROW LEVEL SECURITY`** | **[`Lab 01`](../labs/lab01-payment-ledger/lab.mjs)** + [`sql/init.sql`](../sql/init.sql) + [`pgbouncer-rls-isolation-lab`](https://github.com/shafiktanbir/pgbouncer-rls-isolation-lab) |
 
 ---
 

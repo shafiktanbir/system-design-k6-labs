@@ -1,169 +1,106 @@
-# System Design Flight Simulator: All 7 Famous Interviews as Runnable Break-and-Fix Labs (`Node.js` · `k6` · `K3s`)
+# System Design Flight Simulator `v3.0`: All 7 Famous Interviews Built on Real `PostgreSQL 16` · `PgBouncer` · `Redis 7 Lua` · `Grafana k6`
 
-Most people study System Design by memorizing whiteboard diagrams (`Load Balancer -> Cache -> Database -> Queue`). Then in a real interview or production outage, someone asks ***"Why did you put that there, and what breaks first at 10,000 requests per second?"*** — and they freeze.
+Most System Design repos either draw static whiteboard diagrams or fake databases with in-memory JavaScript `Map`s. Neither shows you what **real PostgreSQL** actually does when `100` concurrent requests trigger `READ COMMITTED` double-spends, `SQLSTATE 40P01` circular deadlocks, `pg.Pool` exhaustion (`503`), or cross-pod WebSocket drops.
 
-This repository is a **hands-on System Design Flight Simulator** featuring **all 7 of the most famous System Design interview problems implemented in real runnable code**. Anyone — even with **zero prior System Design knowledge** — can clone it on their PC, watch naive `v0` code crash under parallel traffic, understand *why* every `v1` architectural change exists, run Grafana `k6` load tests and `K3s` Kubernetes chaos drills, and study interactively with a built-in AI Mentor ([`AGENTS.md`](./AGENTS.md)).
+This repository implements **all 7 of the most famous System Design interview problems on 100% real infrastructure (`PostgreSQL 16` + `PgBouncer` transaction pooling + `Redis 7` Lua/PubSub + `2` stateless Node.js 22 server pods)** using the **3-Stage Principal Engineer Evolutionary Ladder**:
+
+1. **Stage 1 — Simple 3-Component Baseline (`User Request -> Server -> Real PostgreSQL`):** Pure HTTP + naive SQL (`SELECT` then `UPDATE`). Run `k6` and watch **real PostgreSQL** fail with negative balances, `40P01` deadlocks, `503` pool timeouts, and cross-pod message drops.
+2. **Stage 2 — Harden Inside PostgreSQL First (`Same 3 Components, Better ACID SQL`):** Fix correctness in SQL *before* adding extra infrastructure (`SET LOCAL` + `FORCE ROW LEVEL SECURITY` over `PgBouncer`, `UNIQUE Idempotency-Key`, `ORDER BY seat_id ASC FOR UPDATE NOWAIT` `55P03`, `FOR UPDATE SKIP LOCKED` priority queues & TTL sweepers, `Compensating Sagas` + `Transactional Outbox`, `LISTEN/NOTIFY`).
+3. **Stage 3 — Scale Beyond Single-DB Limits (`+ Real Redis 7 Lua / Singleflight / PubSub + Async Workers`):** Add Redis Lua atomic gates, `Singleflight` jittered caches, Redis `PUBLISH/PSUBSCRIBE` multi-pod backplanes, and batch outbox workers *only* where single-node PostgreSQL physically bottlenecks.
+
+Every lab folder also includes a **`PRINCIPAL_AI_SCALING_GUIDE.md`** — turning **Claude Code, Antigravity, Cursor, or Copilot** into a Socratic Principal-Engineer Mentor for juniors while serving as a production scaling runbook for engineering teams.
 
 ---
 
-## Start in 60 Seconds (Zero External NPM Dependencies)
-
-Only **Node.js `20+`** is required to run all 7 guided terminal lessons, the browser capacity calculator & simulator, and the automated concurrency test suite (`k6` and `K3s` Kubernetes are optional next steps):
+## Start in 60 Seconds (Real `PostgreSQL 16` + `PgBouncer` + `Redis 7`)
 
 ```bash
 git clone https://github.com/shafiktanbir/system-design-k6-labs.git
 cd system-design-k6-labs
+npm install
 
-# 1. Check what optional tools (k6, Docker, kubectl, K3s) are on your PC
+# 1. Boot real PostgreSQL 16 (:5434), PgBouncer Tx-Pool (:6434), and Redis 7 (:6384)
+npm run infra:up
 npm run env:check
 
-# 2. Run any (or all 7!) guided terminal lessons — watch v0 crash & v1 fix live!
-npm run coach
-npm run coach -- all     # or: npm run coach -- 1 .. 7
+# 2. Run all 7 real 3-Stage CLI simulations (Stage 1 Crash -> Stage 2 SQL Fix -> Stage 3 Redis+PG Scale)
+npm run coach -- all          # or: npm run coach -- 1 .. 7
 
-# 3. Launch the Browser Flight Simulator + Capacity Calculator on http://127.0.0.1:4300
+# 3. Open the 3-Stage Browser Flight Simulator (:4300 Pod-A + :4301 Pod-B)
 npm start
 
-# 4. Run all 9 automated concurrency tests (+ optional 135-VU Grafana k6 load benchmark)
+# 4. Run 8/8 real Postgres+Redis integration tests & 120-VU Grafana k6 load benchmark
 npm test
 npm run bench:k6
+
+# 5. Practice any individual stage of any lab directly under k6 load!
+LAB=lab01 STAGE=stage1 k6 run k6/lab-stage-compare.js   # Watch Stage 1 double-spend Postgres!
+LAB=lab01 STAGE=stage2 k6 run k6/lab-stage-compare.js   # Watch Stage 2 hold $100.00 exact in SQL!
+LAB=lab01 STAGE=stage3 k6 run k6/lab-stage-compare.js   # Watch Stage 3 scale with Redis Lua + Outbox!
 ```
 
 ---
 
-## Guided Visual Walkthrough: How a Complete Beginner Learns System Design Step-by-Step
+## Dedicated Synced GitHub Branches Per Lab (For Focused Practice & Upgrades)
 
-Instead of memorizing abstract diagrams, every learner follows the exact **4-Step Flight Simulator Loop** below on their own PC:
+All 7 labs live together on `main` **and** each lab has its own synced branch (`npm run sync:branches` merges `main` cleanly across all 7 branches anytime a stage is upgraded):
 
-### Step 1 — Estimate Scale & Catch the Bottleneck Before Drawing Boxes (`http://127.0.0.1:4300`)
-Type `DAU`, `Actions/Day`, and `Read:Write Ratio` into the **Interactive Capacity & Bottleneck Calculator**. When peak writes push a single PostgreSQL node past **`75%` write capacity** (for example `130% BOTTLENECK WARNING`), the simulator highlights the exact physical limit and tells you which runnable lab (`Lab 01`–`Lab 07`) solves it:
-
-![Step 1: Interactive Capacity & Bottleneck Calculator catching a 130% PostgreSQL write saturation bottleneck](./docs/screenshots/01-step1-capacity-estimator-saturation-alert.png)
-
-### Step 2 — Day 1 Gentle Start: Break `v0` & Watch `v1` Fix It Side-by-Side (`Lab 02` Cache Stampede)
-Drag the **Tunable Parallel Traffic Burst** slider to `120 simultaneous requests` and click **`Run Lab 02 (Cache Stampede)`**:
-- **Red Card (`v0` Naive Code — CRASHED):** `100` users crash with `HTTP 503` as `20` identical cold-cache misses exhaust the PostgreSQL pool.
-- **Green Card (`v1` Hardened Code — PASSED):** `Singleflight` request coalescing collapses all `120` misses into **`1` DB query** (`119` shared reads, `0` crashes) — followed by a **30-Second Spoken Interview Answer** to practice out loud:
-
-![Step 2: Day 1 Lab 02 URL Shortener showing Red v0 503 Pool Crash vs Green v1 Singleflight 1-DB-Query Fix](./docs/screenshots/02-step2-day1-url-shortener-stampede-vs-singleflight.png)
-
-### Step 3 — Capstone Contention & Money Safety (`Lab 01` Payment Race + `SHA-256` Audit Chain)
-Fire `100` simultaneous `$25` payment requests against a strict **`$100.00` credit limit**:
-- **Red Card (`v0` Naive):** Approves all `100` (`$2,500.00` spent -> `$-2,400.00` double-spend disaster!).
-- **Green Card (`v1` Hardened):** Atomic row lock + `Idempotency-Key` approves exact `4` (`$100.00` spent, `$0.00` remaining), rejects `96` with `HTTP 402`, and verifies **`100 / 100` `SHA-256` hash-chained audit rows**:
-
-![Step 3: Capstone Lab 01 Payment Race showing $2,500 v0 double-spend vs exact $100.00 v1 atomic lock + SHA-256 audit chain](./docs/screenshots/03-step3-capstone-payment-race-and-audit-chain.png)
-
-### Step 4 — Guided CLI Coach + Real `135-VU` Grafana `k6` Load Proof (`~5,800 RPS`)
-Run `npm run coach -- 1..7` in your terminal to study any lab offline (and pair with your AI Mentor via [`AGENTS.md`](./AGENTS.md)), then prove all **7 hardened architectures** hold under **`135` concurrent Grafana `k6` Virtual Users (`24,877 / 24,877` checks `100.00%` PASS, `P95 = 6.75ms`)**:
-
-![Step 4: Terminal CLI Coach + 9/9 Unit Tests + 135-VU Grafana k6 100% Verification](./docs/screenshots/04-step4-terminal-coach-and-k6-135vu-load-proof.png)
+| Dedicated Branch | Runnable 3-Stage Code | Principal AI & Team Scaling Guide |
+| :--- | :--- | :--- |
+| **`lab-01-payment-ledger`** | [`labs/lab01-payment-ledger/lab.mjs`](./labs/lab01-payment-ledger/lab.mjs) | [`PRINCIPAL_AI_SCALING_GUIDE.md`](./labs/lab01-payment-ledger/PRINCIPAL_AI_SCALING_GUIDE.md) |
+| **`lab-02-url-shortener`** | [`labs/lab02-url-shortener/lab.mjs`](./labs/lab02-url-shortener/lab.mjs) | [`PRINCIPAL_AI_SCALING_GUIDE.md`](./labs/lab02-url-shortener/PRINCIPAL_AI_SCALING_GUIDE.md) |
+| **`lab-03-notification-engine`** | [`labs/lab03-notification-engine/lab.mjs`](./labs/lab03-notification-engine/lab.mjs) | [`PRINCIPAL_AI_SCALING_GUIDE.md`](./labs/lab03-notification-engine/PRINCIPAL_AI_SCALING_GUIDE.md) |
+| **`lab-04-ticketmaster-booking`** | [`labs/lab04-ticketmaster-booking/lab.mjs`](./labs/lab04-ticketmaster-booking/lab.mjs) | [`PRINCIPAL_AI_SCALING_GUIDE.md`](./labs/lab04-ticketmaster-booking/PRINCIPAL_AI_SCALING_GUIDE.md) |
+| **`lab-05-ecommerce-flash-sale`** | [`labs/lab05-ecommerce-flash-sale/lab.mjs`](./labs/lab05-ecommerce-flash-sale/lab.mjs) | [`PRINCIPAL_AI_SCALING_GUIDE.md`](./labs/lab05-ecommerce-flash-sale/PRINCIPAL_AI_SCALING_GUIDE.md) |
+| **`lab-06-realtime-chat-fanout`** | [`labs/lab06-realtime-chat-fanout/lab.mjs`](./labs/lab06-realtime-chat-fanout/lab.mjs) | [`PRINCIPAL_AI_SCALING_GUIDE.md`](./labs/lab06-realtime-chat-fanout/PRINCIPAL_AI_SCALING_GUIDE.md) |
+| **`lab-07-api-gateway-rate-limiter`** | [`labs/lab07-api-gateway-rate-limiter/lab.mjs`](./labs/lab07-api-gateway-rate-limiter/lab.mjs) | [`PRINCIPAL_AI_SCALING_GUIDE.md`](./labs/lab07-api-gateway-rate-limiter/PRINCIPAL_AI_SCALING_GUIDE.md) |
 
 ---
 
-## All 7 Famous System Design Labs — What Broke in `v0`, What Changed in `v1` & *WHY*
+## Guided Visual Walkthrough: How a Beginner Learns System Design on Real Databases
 
-Every lab in [`src/labs/`](./src/labs/) runs a **Naive `v0` version** (the code most developers write first) side-by-side with a **Hardened `v1` version**:
+### Step 1 — Estimate Capacity & Spot the `>75%` Single-Postgres Write Ceiling (`http://127.0.0.1:4300`)
+Verify live `Postgres 16 (lab_app via PgBouncer :6434 Tx-Pool) + Redis 7` connectivity in the topbar, enter `DAU` and `Workload Pattern`, and watch the calculator flag physical database saturation (`130% BOTTLENECK WARNING`) before writing code:
 
-### Lab 01 — Design a Payment System / Wallet / AI-Agent `x402` Credit Ledger
-- **Code:** [`src/labs/lab01-x402-credit-rail.mjs`](./src/labs/lab01-x402-credit-rail.mjs) · **Run:** `npm run coach -- 1`
-- **What `v0` does wrong:** Checks `if (balance >= $25)`, waits 2ms for a network/DB hop, and subtracts `$25`. When 40 parallel `$25` requests arrive together against a `$100` limit, all 40 see `"$100 available"` and spend **`$1,000` on a `$100` limit!**
-- **What changed in `v1` & *WHY*:**
-  - **Atomic Row Lock (`FOR UPDATE` equivalent):** Forces concurrent charges on the same account to execute one-by-one so check-and-debit is indivisible (`4` succeed = `$100.00`, `36` reject `402`).
-  - **`Idempotency-Key` (Receipt ID):** Prevents network timeouts and client/agent retries from double-charging.
-  - **`Fail-Closed (503)`:** Like a bank vault — if the database goes down, reject payments safely instead of guessing *"approved."*
-  - **`SET LOCAL` Tenant Isolation + Post-Commit `Ed25519` Voucher & `SHA-256` Hash-Chained Audit Log:** Isolates pooled tenant connections, signs `x402` vouchers only *after* commit, and makes historical audit tampering mathematically detectable.
+![Step 1: Capacity & Bottleneck Calculator on live Postgres 16 + PgBouncer + Redis 7](./docs/screenshots/01-step1-capacity-estimator-saturation-alert.png)
 
-### Lab 02 — Design a High-Read URL Shortener (Bitly / TinyURL)
-- **Code:** [`src/labs/lab02-url-shortener-stampede.mjs`](./src/labs/lab02-url-shortener-stampede.mjs) · **Run:** `npm run coach -- 2`
-- **What `v0` does wrong:** Queries a 20-connection database directly on every cache miss. When 150 users click an expired viral short link simultaneously, **130 users crash with `HTTP 503`!**
-- **What changed in `v1` & *WHY*:**
-  - **`Singleflight` Request Coalescing:** Request #1 queries Postgres while Requests #2–#150 wait 12ms and share its exact response — turning **150 DB queries into 1 (`0` crashes)**.
-  - **Random `TTL Jitter (±20%)` + `Fail-Open` Read Fallback + Async Click Buffer:** Spreads cache expiry so keys don't stampede together, falls back to DB if cache is down, and batches click analytics asynchronously.
+### Step 2 — Day 1 Gentle Start: Compare All 3 Real Stages on URL Shortener (`Lab 02`)
+- **Stage 1 (Red — Naive Postgres):** Synchronous `UPDATE short_urls SET clicks = clicks + 1` locks the hot row and exhausts the 8-connection `pg.Pool` (`HTTP 503` crashes).
+- **Stage 2 (Blue — Hardened SQL):** Append-only `INSERT INTO url_click_events` eliminates row locks (`0` crashes, `100` SQL queries).
+- **Stage 3 (Green — Redis + `Singleflight`):** Collapses `50` cold misses into **`1` PostgreSQL `SELECT`**, serves warm hits from Redis, and flushes buffered clicks in 1 bulk SQL `INSERT`:
 
-### Lab 03 — Design a Multi-Channel Notification & Webhook Engine (Twilio / Resend)
-- **Code:** [`src/labs/lab03-notification-pipeline.mjs`](./src/labs/lab03-notification-pipeline.mjs) · **Run:** `npm run coach -- 3`
-- **What `v0` does wrong:** Calls slow email/SMS/webhook providers synchronously inside user requests — hanging checkouts, sending duplicate SMS on retries, and losing messages on `HTTP 500`.
-- **What changed in `v1` & *WHY*:**
-  - **`202 Accepted` Queue + `Idempotency-Key` Dedup + 3-Retry `Dead-Letter Queue (DLQ)` Replay:** Responds in `<1ms`, drops duplicate retries, retries transient errors 3 times, and quarantines failing "poison" jobs in a DLQ so 1 bad job never blocks healthy traffic and can be replayed cleanly after recovery.
+![Step 2: Lab 02 URL Shortener 3-Stage Real Postgres + Redis Comparison](./docs/screenshots/02-step2-day1-url-shortener-stampede-vs-singleflight.png)
 
-### Lab 04 — Design Ticketmaster High-Concurrency Seat Booking
-- **Code:** [`src/labs/lab04-ticketmaster-seat-booking.mjs`](./src/labs/lab04-ticketmaster-seat-booking.mjs) · **Run:** `npm run coach -- 4`
-- **What `v0` does wrong:** Locks multiple seats in whatever order the user clicked (`[Seat A02, Seat A01]` vs `[Seat A01, Seat A02]`) — causing **circular A-B / B-A Deadlocks** — and double-sells front-row seats under parallel rushes!
-- **What changed in `v1` & *WHY*:**
-  - **Ascending Lock Order (`ORDER BY seat_id ASC FOR UPDATE NOWAIT`):** Sorting seat IDs before locking makes circular deadlocks mathematically impossible, while `NOWAIT` fails fast instead of freezing connection pools.
-  - **5-Minute Time-Bounded `HOLD` + `SKIP LOCKED` Expiry Sweeper:** Lets users type their credit card *outside* the database transaction, and automatically releases abandoned holds back to `AVAILABLE`.
+### Step 3 — Capstone Financial Rigor: `Lab 01` Payment Wallet (`PgBouncer FORCE RLS` + `SHA-256` Audit + `Redis Lua`)
+- **Stage 1 (Red):** `READ COMMITTED` `SELECT` then `UPDATE` double-spends a `$100.00` Postgres wallet down to **`$-450.00`**!
+- **Stage 2 (Blue):** `SET LOCAL` + `FORCE ROW LEVEL SECURITY` blocks cross-tenant access (`HTTP 403`), enforces `REVOKE UPDATE, DELETE ON audit_ledger`, and spends exact **`$100.00` (`$0.00` left)** with a `100%` valid `SHA-256` hash chain.
+- **Stage 3 (Green):** Real **Redis 7 Lua shield** absorbs `20` duplicate agent retries in `<0.4ms` (`0` Postgres queries) while the `FOR UPDATE SKIP LOCKED` Outbox worker settles `4` vouchers in 1 Base USDC batch:
 
-### Lab 05 — Design Amazon E-Commerce Flash-Sale Checkout & Saga
-- **Code:** [`src/labs/lab05-ecommerce-flash-sale-saga.mjs`](./src/labs/lab05-ecommerce-flash-sale-saga.mjs) · **Run:** `npm run coach -- 5`
-- **What `v0` does wrong:** Oversells 5 flash-sale GPU units into negative stock under parallel buyers, AND when 3 credit cards decline *after* stock was subtracted, those 3 units leak forever ("ghost out-of-stock").
-- **What changed in `v1` & *WHY*:**
-  - **Decoupled Catalog Cache + Atomic Reservation + Compensating Saga Rollback + Transactional Outbox:** Keeps `95%` product browsing off the checkout DB, reserves inventory atomically, runs a **Compensating Saga** to restore stock immediately if payment declines, and writes an Outbox event so warehouse/email workers never miss a paid order.
+![Step 3: Lab 01 Payment Ledger 3-Stage Real Postgres + PgBouncer RLS + Redis Lua Comparison](./docs/screenshots/03-step3-capstone-payment-race-and-audit-chain.png)
 
-### Lab 06 — Design WhatsApp / Uber Multi-Pod Real-Time Chat & Live GPS
-- **Code:** [`src/labs/lab06-whatsapp-realtime-chat-fanout.mjs`](./src/labs/lab06-whatsapp-realtime-chat-fanout.mjs) · **Run:** `npm run coach -- 6`
-- **What `v0` does wrong:** Stores WebSocket connections only in a single server's RAM. As soon as you scale to 2 Kubernetes pods (`Alice` on `Pod-A`, `Bob` on `Pod-B`), **Bob receives `0` messages**, and brief tunnel disconnects lose messages forever!
-- **What changed in `v1` & *WHY*:**
-  - **Shared Pub/Sub Backplane + Monotonic Sequence Cursor (`afterSeq`):** Fans messages across all horizontal WebSocket pods instantly and numbers every room message (`seq = 1, 2, 3...`) so reconnecting phones fetch exact missed messages with zero gaps.
+### Step 4 — CLI Coach + `8/8` Real DB Integration Tests + `120-VU` Grafana `k6` Load Proof
+Run `npm run coach -- 4` to watch **real PostgreSQL throw `SQLSTATE 40P01` (`deadlock detected`)** in Stage 1 and eliminate it with `ORDER BY seat_id ASC FOR UPDATE NOWAIT` (`55P03`) + Redis Lua in Stages 2 & 3 — then verify all 7 systems under `120-VU` Grafana `k6` load (`10,756 / 10,756` checks `100.00%` PASS):
 
-### Lab 07 — Design a Distributed API Gateway & Rate Limiter (Cloudflare / Stripe)
-- **Code:** [`src/labs/lab07-distributed-rate-limiter-gateway.mjs`](./src/labs/lab07-distributed-rate-limiter-gateway.mjs) · **Run:** `npm run coach -- 7`
-- **What `v0` does wrong:** Uses a naive Fixed-Window counter (`10 req/sec`). An attacker fires 10 requests at `0.99s` and 10 requests at `1.01s` — **sneaking `20` requests (`2x` limit!) through in 20 milliseconds** and starving healthy tenants (`HTTP 503`)!
-- **What changed in `v1` & *WHY*:**
-  - **Per-Tenant Sliding-Window Log + Bulkhead Quota Isolation:** Measures the true trailing `1,000ms` window (blocking boundary bursts) and isolates quotas per tenant so an abusive noisy neighbor gets `HTTP 429` while healthy customers stay `100%` unaffected.
+![Step 4: Terminal CLI Coach + Real Postgres 40P01 Deadlock Fix + 120-VU Grafana k6 Proof](./docs/screenshots/04-step4-terminal-coach-and-k6-135vu-load-proof.png)
 
 ---
 
-## Architecture Overview Across All 7 Labs
+## All 7 Labs — Stage 1 -> Stage 2 -> Stage 3 Architecture Summary
 
-```mermaid
-flowchart TD
-    Client["CLI Coach / Browser Simulator + Capacity Calc (:4300) / k6 Load VUs"] --> GW["Lab 07: API Gateway (Per-Tenant Sliding-Window Rate Limiter)"]
-    GW --> Pods["Stateless Node.js 22 Pods (Local PC or 3-Replica K3s Cluster)"]
-
-    Pods --> L1["Lab 01: Payment & x402 Credit Ledger (Atomic Lock + Idempotency + Fail-Closed + SHA-256 Audit)"]
-    Pods --> L2["Lab 02: URL Shortener (TTL Jitter + Singleflight 150->1 DB Read + Fail-Open)"]
-    Pods --> L3["Lab 03: Notification Engine (202 Queue + Dedup + 3-Retry DLQ Replay)"]
-    Pods --> L4["Lab 04: Ticketmaster Seats (Sorted ORDER BY seat_id NOWAIT Hold + Sweeper)"]
-    Pods --> L5["Lab 05: E-Commerce Flash Sale (Atomic Reserve + Compensating Saga + Outbox)"]
-    Pods --> L6["Lab 06: Multi-Pod Real-Time Chat (Pub/Sub Backplane + Sequence Cursor Catch-Up)"]
-```
+1. **Lab 01 (`Payment Wallet & x402 Credit Ledger`):** `READ COMMITTED` negative double-spend -> `PgBouncer SET LOCAL` + `FORCE RLS` + `pg_advisory_xact_lock` Idempotency + `FOR UPDATE` + immutable `SHA-256` `audit_ledger` -> `Redis 7 Lua` retry/rate shield + `SKIP LOCKED` Outbox batch settlement.
+2. **Lab 02 (`High-Read URL Shortener`):** Hot-row `UPDATE clicks` + `pg.Pool` `503` timeout -> append-only `url_click_events` SQL -> `Redis 7` `±20%` TTL Jitter + `Singleflight` (`N -> 1` SQL `SELECT`) + `Fail-Open` + bulk click flusher.
+3. **Lab 03 (`Notification & Webhook Engine`):** Blocking inline webhook + lost `500`s -> PostgreSQL partial-indexed `ORDER BY priority DESC FOR UPDATE SKIP LOCKED` (`2FA OTP` ahead of `marketing`) + exponential backoff + `DLQ` poison quarantine -> `Redis SET NX` + Priority Lists + Lua Token Bucket.
+4. **Lab 04 (`Ticketmaster Seat Booking`):** Real Postgres `SQLSTATE 40P01` circular deadlock + single-seat double-sell -> `ORDER BY seat_id ASC FOR UPDATE NOWAIT` (`55P03`) + 5m `HELD` TTL + `SKIP LOCKED` expiry sweeper -> `Redis` `1.2s` Seat-Map Cache + Multi-Seat Lua Pre-Hold Gate.
+5. **Lab 05 (`E-Commerce Flash-Sale Checkout`):** Negative Postgres `available_qty` + ghost leaked stock on declined cards -> short-tx SQL Reserve + external payment + **Compensating SQL Saga** + pod-crash TTL sweeper + **Transactional Outbox** -> `Redis` Catalog Cache + Atomic Lua `DECRBY`/`INCRBY` Flash Gate.
+6. **Lab 06 (`Multi-Pod Real-Time Chat`):** `Pod-A` (`:4300`) local RAM drops messages for Bob on `Pod-B` (`:4301`) -> PostgreSQL `LISTEN / NOTIFY` + `BIGSERIAL seq` cursor -> `Redis 7 PUBLISH / PSUBSCRIBE` multi-pod backplane + SQL `afterSeq` offline tunnel sync.
+7. **Lab 07 (`Distributed API Gateway Rate Limiter`):** Fixed-Window SQL `2x` boundary exploit (`20/10` in `20ms`) starving Tenant B (`0/5`) -> Sliding-Window SQL + per-tenant bulkhead -> **Atomic Redis 7 Lua Sliding-Window `ZSET`** (`<0.4ms`, `0` SQL hits, `100%` tenant isolation).
 
 ---
 
-## Complete Self-Study & AI-Mentor Guides
+## Self-Study & Team Guides
 
-1. **Beginner Zero-to-Senior Flight Manual:** [`docs/00-START-HERE-ZERO-TO-SENIOR.md`](./docs/00-START-HERE-ZERO-TO-SENIOR.md) — 4-Room Restaurant model, 14-word plain-English dictionary covering all 7 labs, gentle-to-advanced 7-day study schedule (`Lab 02` -> `Lab 01` Capstone), and 4-step blank-paper interview routine.
-2. **Local `k6` & `K3s` Kubernetes Chaos Setup Guide:** [`docs/01-INSTALL-TOOLS-AND-K3S-GUIDE.md`](./docs/01-INSTALL-TOOLS-AND-K3S-GUIDE.md) — run `npm run env:check`, spin up `k3d` / `K3s` via `NodePort 30430`, deploy [`k8s/lab-deployment.yaml`](./k8s/lab-deployment.yaml), and kill pods mid-load.
-3. **Whiteboard Brainstorming Workbook (8 Famous Interviews):** [`docs/FAMOUS_SYSTEM_DESIGN_PLAYBOOK.md`](./docs/FAMOUS_SYSTEM_DESIGN_PLAYBOOK.md).
-4. **Built-In AI Principal-Engineer Mentor:** [`AGENTS.md`](./AGENTS.md) & [`CLAUDE.md`](./CLAUDE.md) — open this repo in **Claude Code, Antigravity, Cursor, or Copilot** and ask it to teach you from Lesson 1 or run a 15-minute mock interview!
-
----
-
-## Observed Verification Evidence (`npm test` + `135-VU` Grafana `k6` Suite)
-
-Full reproducible benchmark output is archived in [`evidence/k6-benchmark-summary.txt`](./evidence/k6-benchmark-summary.txt) (regenerate anytime via `node scripts/run-k6-benchmark.mjs --write-evidence`):
-
-- **Automated Break-and-Fix Test Suite (`npm test`):** `9 / 9` passing (`0` failures) across all 7 labs, including concurrent multi-borrower tenant SHA-256 audit hash-chain serialization, transient vs. malformed DLQ replay, and pod-crash Saga reservation TTL recovery.
-- **Grafana `k6` Multi-Scenario Load Suite (`npm run bench:k6` — `135` max VUs across 4 concurrent/staggered scenarios):**
-  - **Checks Succeeded:** `100.00%` (`24,877 / 24,877` checks passed, `0.00%` `http_req_failed`)
-  - **Throughput & Latency:** `24,870` HTTP requests (`~5,799 req/s`), `P95 = 6.75ms` (threshold `< 150ms`)
-  - **All 7 Post-Load Teardown Invariants Verified:**
-    - `Lab 01`: `$1,000.00` exact spend (`0.00%` overspend), `400 / 400` SHA-256 hash-chained audit rows intact
-    - `Lab 02`: `0` DB pool exhaustion errors, `1` total DB query via `Singleflight` across `23,000+` hot reads
-    - `Lab 03`: `100` duplicate retries deduplicated, `100` notifications cleanly drained
-    - `Lab 04`: `12 / 12` Ticketmaster seats held cleanly (`0` double-bookings, `188` fast `NOWAIT` `409` rejects)
-    - `Lab 05`: `25 / 25` Flash-Sale units sold (`0` negative inventory, `25` Transactional Outbox events)
-    - `Lab 06`: `200` messages published with `400` cross-pod subscriber deliveries
-    - `Lab 07`: `75` requests allowed (`25/window` across 3 tenants) + `125` overflow bursts blocked with `HTTP 429`
-
----
-
-## Companion Open-Source Simulators & Learning References
-
-We studied the best open-source simulators and load-testing educators across GitHub and YouTube and combined **visual capacity estimation (`>75%` saturation alerts)** with **real HTTP concurrency & `k6` verification**:
-- [`vijaygupta18/system-design-simulator`](https://github.com/vijaygupta18/system-design-simulator) & [`taeezx44/System-design-playground`](https://github.com/taeezx44/System-design-playground) — Visual architecture canvases with capacity scoring and `>75%` saturation warnings (inspiration for our built-in Capacity & Bottleneck Calculator on `:4300`).
-- [Fly.io Distributed Systems Challenges (`Maelstrom`)](https://fly.io/dist-sys/) — Fault-injected distributed systems verification.
-- [`ZeeshanAdilButt/system-design-labs`](https://github.com/ZeeshanAdilButt/system-design-labs) & [`rahulshettyacademy/SystemDesign`](https://github.com/rahulshettyacademy/SystemDesign) — Docker Compose microservice bottleneck & `k6` journey labs.
-- [`donnemartin/system-design-primer`](https://github.com/donnemartin/system-design-primer) & [`ByteByteGoHq/system-design-101`](https://github.com/ByteByteGoHq/system-design-101) — Visual concept catalogs.
-- [`shafiktanbir/pgbouncer-rls-isolation-lab`](https://github.com/shafiktanbir/pgbouncer-rls-isolation-lab) — Companion PostgreSQL 16 + PgBouncer `FORCE ROW LEVEL SECURITY` lab.
+- **Beginner Zero-to-Senior Flight Manual:** [`docs/00-START-HERE-ZERO-TO-SENIOR.md`](./docs/00-START-HERE-ZERO-TO-SENIOR.md)
+- **Local Docker, `k6` & `K3s` Kubernetes Chaos Guide:** [`docs/01-INSTALL-TOOLS-AND-K3S-GUIDE.md`](./docs/01-INSTALL-TOOLS-AND-K3S-GUIDE.md)
+- **8-Interview Whiteboard Brainstorming Playbook:** [`docs/FAMOUS_SYSTEM_DESIGN_PLAYBOOK.md`](./docs/FAMOUS_SYSTEM_DESIGN_PLAYBOOK.md)
+- **Real PostgreSQL 16 Schema & `FORCE RLS` Policies:** [`sql/init.sql`](./sql/init.sql)
+- **Observed `k6` Benchmark Evidence (`10,756 / 10,756` checks `100.00%`):** [`evidence/k6-benchmark-summary.txt`](./evidence/k6-benchmark-summary.txt)

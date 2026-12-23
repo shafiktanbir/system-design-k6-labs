@@ -1,298 +1,298 @@
-import test from "node:test";
+import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
-import { createX402CreditRailLab } from "../src/labs/lab01-x402-credit-rail.mjs";
-import { createUrlShortenerLab } from "../src/labs/lab02-url-shortener-stampede.mjs";
-import { createNotificationPipelineLab } from "../src/labs/lab03-notification-pipeline.mjs";
-import { createTicketmasterLab } from "../src/labs/lab04-ticketmaster-seat-booking.mjs";
-import { createEcommerceFlashSaleLab } from "../src/labs/lab05-ecommerce-flash-sale-saga.mjs";
-import { createRealtimeChatFanoutLab } from "../src/labs/lab06-whatsapp-realtime-chat-fanout.mjs";
-import { createRateLimiterGatewayLab } from "../src/labs/lab07-distributed-rate-limiter-gateway.mjs";
+import { getInfra } from "../src/infra/db-and-redis.mjs";
+import { createPaymentLedgerLab, verifyX402Voucher } from "../labs/lab01-payment-ledger/lab.mjs";
+import { createUrlShortenerLab } from "../labs/lab02-url-shortener/lab.mjs";
+import { createNotificationLab } from "../labs/lab03-notification-engine/lab.mjs";
+import { createTicketmasterLab } from "../labs/lab04-ticketmaster-booking/lab.mjs";
+import { createEcommerceFlashSaleLab } from "../labs/lab05-ecommerce-flash-sale/lab.mjs";
+import { createRealtimeChatLab } from "../labs/lab06-realtime-chat-fanout/lab.mjs";
+import { createRateLimiterGatewayLab } from "../labs/lab07-api-gateway-rate-limiter/lab.mjs";
 
-test("Lab 01 (Payment & x402 Credit Ledger): v0 Naive overspends under 100 parallel calls, while v1 enforces 0.00% overspend + SHA-256 audit chain", async () => {
-  const lab = createX402CreditRailLab();
-  lab.seedBorrower({
-    tenantId: "tenant_alpha",
-    borrowerId: "borrower_race",
-    limitCents: 10_000,
-    maxPerTxCents: 5_000,
-    maxRequestsPerSec: 5_000,
-  });
+let infra;
 
-  const v0Results = await Promise.all(
-    Array.from({ length: 100 }, () =>
-      lab.authorizeNaiveV0({ borrowerId: "borrower_race", amountCents: 2_500 })
-    )
-  );
-  assert.ok(v0Results.filter((r) => r.status === 200).length > 4);
-
-  const v1Results = await Promise.all(
-    Array.from({ length: 100 }, (_, i) =>
-      lab.authorizeHardenedV1({
-        tenantId: "tenant_alpha",
-        agentId: "agent_loop_01",
-        borrowerId: "borrower_race",
-        merchant: "0xMerchantDataApi",
-        amountCents: 2_500,
-        idempotencyKey: `parallel_tx_${i}`,
-      })
-    )
-  );
-
-  assert.equal(v1Results.filter((r) => r.status === 200).length, 4);
-  assert.equal(v1Results.filter((r) => r.status === 402).length, 96);
-
-  const snap = lab.getSnapshot({ tenantId: "tenant_alpha", borrowerId: "borrower_race" });
-  assert.equal(snap.hardenedAvailableCents, 0);
-  assert.equal(snap.hardenedTotalSpentCents, 10_000);
-  assert.equal(snap.auditChain.valid, true);
-  assert.equal(snap.auditChain.checkedRows, 100);
+before(async () => {
+  infra = await getInfra();
 });
 
-test("Lab 01: End-to-end x402 HTTP 402 challenge -> Ed25519 voucher -> anti-replay -> batched Base USDC settlement + Fail-Closed 503", async () => {
-  const lab = createX402CreditRailLab();
-  const challenge = lab.handleMerchantRequest({ requiredCents: 2_500 });
-  assert.equal(challenge.status, 402);
+after(async () => {
+  if (infra) await infra.closeAll();
+});
 
-  const retries = await Promise.all(
-    Array.from({ length: 5 }, () =>
-      lab.authorizeHardenedV1({
+test("Lab 01 (Payment & x402 Credit Ledger): Stage 1 double-spends real PostgreSQL negative, while Stage 2/3 enforce 0% overspend, FORCE RLS, immutable audit permissions, and Redis Lua retry shield", async () => {
+  const lab = createPaymentLedgerLab(infra);
+
+  // Stage 1: Real Postgres READ COMMITTED check-then-UPDATE double-spends negative
+  await infra.resetAllLabsData({ walletLimitCents: 10_000 });
+  const s1 = await Promise.all(
+    Array.from({ length: 20 }, () => lab.stage1NaiveSql({ tenantId: "tenant_alpha", borrowerId: "borrower_01", amountCents: 2_500 }))
+  );
+  assert.ok(s1.filter((r) => r.status === 200).length > 4, "Expected Stage 1 naive SQL to double-spend");
+  assert.ok((await lab.getSnapshot()).balanceCents < 0, "Expected Stage 1 real PostgreSQL balance to go negative");
+
+  // Stage 2: Hardened SQL + PgBouncer SET LOCAL FORCE RLS + SHA-256 chain
+  await infra.resetAllLabsData({ walletLimitCents: 10_000 });
+  const s2 = await Promise.all(
+    Array.from({ length: 25 }, (_, i) =>
+      lab.stage2HardenedSql({
         tenantId: "tenant_alpha",
         borrowerId: "borrower_01",
-        merchant: challenge.body.merchant,
-        amountCents: challenge.body.amountCents,
-        nonce: challenge.body.nonce,
-        idempotencyKey: "idem_agent_step_01",
+        amountCents: 2_500,
+        idempotencyKey: `s2_tx_${i}`,
       })
     )
   );
-  assert.equal(lab.getSnapshot().hardenedTotalSpentCents, 2_500);
+  assert.equal(s2.filter((r) => r.status === 200).length, 4);
+  assert.equal(s2.filter((r) => r.status === 402).length, 21);
 
-  const paid = lab.handleMerchantRequest({ paymentHeader: JSON.stringify(retries[0].body.voucher), requiredCents: 2_500 });
-  assert.equal(paid.status, 200);
-  const replay = lab.handleMerchantRequest({ paymentHeader: JSON.stringify(retries[0].body.voucher), requiredCents: 2_500 });
-  assert.equal(replay.status, 409);
+  const approvedWithVoucher = s2.find((r) => r.status === 200);
+  assert.equal(verifyX402Voucher(approvedWithVoucher.body.voucher), true);
 
-  const batch = lab.settleCapturedVouchersBatch();
-  assert.equal(batch.settledCount, 1);
-
-  lab.setStoreDegraded(true);
-  const degraded = await lab.authorizeHardenedV1({
+  // Verify PostgreSQL FORCE ROW LEVEL SECURITY blocks cross-tenant access to tenant_beta's wallet!
+  const crossTenantAttempt = await lab.stage2HardenedSql({
     tenantId: "tenant_alpha",
-    borrowerId: "borrower_01",
+    borrowerId: "borrower_secret",
     amountCents: 1_000,
-    idempotencyKey: "degraded_1",
+    idempotencyKey: "cross_tenant_rls_test",
   });
-  assert.equal(degraded.status, 503);
+  assert.equal(crossTenantAttempt.status, 403);
+
+  // Verify PostgreSQL REVOKE UPDATE, DELETE on audit_ledger enforces append-only immutability (SQLSTATE 42501)!
+  await assert.rejects(
+    () => infra.appPool.query(`DELETE FROM audit_ledger`),
+    (err) => err.code === "42501",
+    "Expected PostgreSQL permission denied (42501) when app role attempts to delete audit_ledger rows"
+  );
+
+  // Stage 3: Redis Lua retry shield + Outbox batch settlement
+  await infra.resetAllLabsData({ walletLimitCents: 10_000 });
+  await Promise.all(
+    Array.from({ length: 8 }, (_, i) =>
+      lab.stage3RedisLuaAndOutbox({ tenantId: "tenant_alpha", borrowerId: "borrower_01", amountCents: 2_500, idempotencyKey: `s3_${i}` })
+    )
+  );
+  const retries = await Promise.all(
+    Array.from({ length: 8 }, (_, i) =>
+      lab.stage3RedisLuaAndOutbox({ tenantId: "tenant_alpha", borrowerId: "borrower_01", amountCents: 2_500, idempotencyKey: `s3_${i}` })
+    )
+  );
+  assert.ok(retries.every((r) => r.body.idempotentReplay === true));
+  assert.equal(lab.metrics.stage3RedisIdemCacheHits, 8);
+
+  const batch = await lab.settlePendingOutboxBatchSql();
+  assert.equal(batch.settledCount, 4);
+  const snap3 = await lab.getSnapshot();
+  assert.equal(snap3.balanceCents, 0);
+  assert.equal(snap3.auditChain.valid, true);
 });
 
-test("Lab 01: Multi-borrower concurrent authorizations & policy denials within the same tenant serialize SHA-256 audit hash chain with zero forks", async () => {
-  const lab = createX402CreditRailLab();
-  for (const b of ["borrower_m1", "borrower_m2", "borrower_m3"]) {
-    lab.seedBorrower({
-      tenantId: "tenant_alpha",
-      borrowerId: b,
-      limitCents: 20_000,
-      maxPerTxCents: 5_000,
-      maxRequestsPerSec: 5_000,
-    });
-  }
+test("Lab 01: Multi-borrower concurrent authorizations & policy denials within the same tenant serialize PostgreSQL SHA-256 audit hash chain with zero forks", async () => {
+  const lab = createPaymentLedgerLab(infra);
+  await infra.resetAllLabsData({ walletLimitCents: 20_000, walletMaxPerTxCents: 5_000 });
 
   await Promise.all(
-    Array.from({ length: 45 }, (_, i) =>
-      lab.authorizeHardenedV1({
+    Array.from({ length: 30 }, (_, i) =>
+      lab.stage2HardenedSql({
         tenantId: "tenant_alpha",
-        borrowerId: `borrower_m${(i % 3) + 1}`,
-        merchant: "0xMerchantDataApi",
-        // Every 5th request exceeds maxPerTxCents (5_000) to exercise concurrent policy-denial + approved debit audit writes together
-        amountCents: i % 5 === 0 ? 9_000 : 1_000,
-        idempotencyKey: `multi_b_tx_${i}`,
+        borrowerId: i % 2 === 0 ? "borrower_01" : "borrower_02",
+        amountCents: i % 5 === 0 ? 9_000 : 1_000, // exercises concurrent policy denials + approved debits
+        idempotencyKey: `mb_sql_${i}`,
       })
     )
   );
 
-  const chain = lab.verifyAuditChain("tenant_alpha");
-  assert.equal(chain.valid, true, `Expected linear tenant audit chain, got failure at index ${chain.brokenAtIndex}`);
-  assert.equal(chain.checkedRows, 45);
+  const chain = await lab.verifyAuditChainSql("tenant_alpha");
+  assert.equal(chain.valid, true);
+  assert.equal(chain.checkedRows, 30);
 });
 
-test("Lab 02 (URL Shortener): v0 exhausts 20-conn DB pool on 150 misses, while v1 Singleflight collapses 150 misses into 1 DB query", async () => {
-  const v0Lab = createUrlShortenerLab({ maxDbConnections: 20, dbReadLatencyMs: 12 });
-  const v0Responses = await Promise.all(Array.from({ length: 150 }, () => v0Lab.resolveNaiveV0("hot")));
-  assert.equal(v0Responses.filter((r) => r.status === 503).length, 130);
+test("Lab 02 (URL Shortener): Stage 1 exhausts 8-conn PostgreSQL pool (503), Stage 2 removes hot-row lock, and Stage 3 Redis Singleflight collapses 60 misses into 1 SQL SELECT", async () => {
+  const lab = createUrlShortenerLab(infra);
+  await infra.resetAllLabsData();
 
-  const v1Lab = createUrlShortenerLab({ maxDbConnections: 20, dbReadLatencyMs: 12 });
-  const v1Responses = await Promise.all(Array.from({ length: 150 }, () => v1Lab.resolveHardenedV1("hot")));
-  assert.ok(v1Responses.every((r) => r.status === 302));
-  assert.equal(v1Lab.stats.totalDbQueries, 1);
+  const s1 = await Promise.all(Array.from({ length: 45 }, () => lab.stage1NaiveSql("hot")));
+  assert.ok(s1.filter((r) => r.status === 503).length > 0, "Expected Stage 1 constrained pg.Pool to throw 503 timeouts");
+
+  const s2 = await Promise.all(Array.from({ length: 45 }, () => lab.stage2IndexedAppendClicksSql("hot")));
+  assert.ok(s2.every((r) => r.status === 302));
+
+  await infra.resetAllLabsData();
+  const s3 = await Promise.all(Array.from({ length: 60 }, () => lab.stage3RedisJitterSingleflight("hot")));
+  assert.ok(s3.every((r) => r.status === 302));
+  assert.equal(lab.stats.stage3DbQueries, 1, "Singleflight must collapse 60 cold Redis misses into 1 PostgreSQL SELECT");
+
+  const flushed = await lab.flushRedisClickBufferToPostgres();
+  assert.equal(flushed.flushed, 60);
 });
 
-test("Lab 03 (Notification Engine): v0 suffers duplicate spam & outage loss, while v1 deduplicates, prioritizes high-priority OTP, replays transient DLQ, and quarantines malformed poison", async () => {
-  const lab = createNotificationPipelineLab({ maxAttempts: 3, providerLatencyMs: 1 });
+test("Lab 03 (Notification Engine): Stage 1 loses 500s, Stage 2 PostgreSQL FOR UPDATE SKIP LOCKED prioritizes 2FA OTP & isolates poison in DLQ, and Stage 3 drains Redis priority queues", async () => {
+  const lab = createNotificationLab(infra);
+  await infra.resetAllLabsData();
 
-  // v0 Naive: duplicate retry spams user twice, and provider outage loses message forever
-  await lab.sendNaiveV0({ messageKey: "welcome_1", recipient: "dev@example.com", template: "welcome" });
-  await lab.sendNaiveV0({ messageKey: "welcome_1", recipient: "dev@example.com", template: "welcome" });
-  lab.setProviderFailing(true);
-  const lostV0 = await lab.sendNaiveV0({ messageKey: "otp_lost", recipient: "dev@example.com", template: "otp" });
-  lab.setProviderFailing(false);
-  assert.equal(lostV0.status, 502);
-  assert.equal(lab.stats.v0DuplicateSpamCount, 1);
-  assert.equal(lab.stats.v0LostOnOutageCount, 1);
+  const lost = await lab.stage1SyncSqlWebhook({ recipient: "dev@example.com", template: "otp", simulateProviderOutage: true });
+  assert.equal(lost.status, 502);
 
-  // v1 Hardened: dedup + priority queue (high OTP jumps ahead of normal) + transient vs malformed DLQ
-  const first = lab.enqueueHardenedV1({ idempotencyKey: "ntf_01", recipient: "dev@example.com", template: "marketing_blast", priority: "normal" });
-  const dup = lab.enqueueHardenedV1({ idempotencyKey: "ntf_01", recipient: "dev@example.com", template: "marketing_blast", priority: "normal" });
-  const otp = lab.enqueueHardenedV1({ idempotencyKey: "ntf_otp", recipient: "dev@example.com", template: "2fa_otp", priority: "high" });
-  assert.equal(first.body.deduplicated, false);
+  await infra.resetAllLabsData();
+  const n1 = await lab.stage2PostgresSkipLockedEnqueue({ idempotencyKey: "ntf_1", priority: "normal", template: "marketing" });
+  const dup = await lab.stage2PostgresSkipLockedEnqueue({ idempotencyKey: "ntf_1", priority: "normal", template: "marketing" });
+  await lab.stage2PostgresSkipLockedEnqueue({ idempotencyKey: "ntf_otp", priority: "high", template: "2fa_otp" });
+  await lab.stage2PostgresSkipLockedEnqueue({ idempotencyKey: "ntf_tr", template: "alert", simulateTransientOutage: true });
+  await lab.stage2PostgresSkipLockedEnqueue({ idempotencyKey: "ntf_bad", template: "corrupt", simulateMalformedPoison: true });
+
+  assert.equal(n1.body.deduplicated, false);
   assert.equal(dup.body.deduplicated, true);
-  assert.equal(otp.status, 202);
 
-  lab.enqueueHardenedV1({ idempotencyKey: "ntf_transient", recipient: "ops@example.com", template: "alert", simulateTransientOutage: true });
-  lab.enqueueHardenedV1({ idempotencyKey: "ntf_malformed", recipient: "bad@payload", template: "broken_schema", simulateMalformedPoison: true });
+  const firstDrain = await lab.drainPostgresQueueWorkerSql();
+  assert.equal(firstDrain.deliveredOrder[0], "2fa_otp", "High-priority OTP must drain ahead of normal items via SKIP LOCKED");
 
-  const firstDrain = lab.drainQueueWorker();
-  assert.equal(firstDrain.dlqDepth, 2);
-  assert.equal(lab.getSnapshot().recentDeliveries[0].template, "2fa_otp", "High-priority 2FA OTP must drain ahead of normal queue items");
+  await lab.replayDlqSql();
+  await lab.drainPostgresQueueWorkerSql();
+  const snap = await lab.getSnapshot();
+  assert.equal(snap.countsByStatus.DELIVERED, 3);
+  assert.equal(snap.countsByStatus.DLQ, 1, "Malformed poison row must remain quarantined in PostgreSQL DLQ");
 
-  // Replay DLQ after transient outage heals: transient job succeeds, malformed poison stays quarantined in DLQ!
-  lab.replayDlq();
-  const afterReplay = lab.drainQueueWorker();
-  assert.equal(afterReplay.deliveredCount, 3);
-  assert.equal(afterReplay.dlqDepth, 1, "Malformed poison payload must remain quarantined in DLQ");
+  await lab.stage3RedisPriorityIngestAndDrain({ idempotencyKey: "r_low", priority: "normal", template: "newsletter" });
+  await lab.stage3RedisPriorityIngestAndDrain({ idempotencyKey: "r_high", priority: "high", template: "login_otp" });
+  const s3 = await lab.flushStage3RedisQueuesToPostgres();
+  assert.deepEqual(s3.deliveredOrder, ["login_otp", "newsletter"]);
 });
 
-test("Lab 04 (Ticketmaster Seat Booking): v0 suffers circular A-B/B-A deadlocks & double-booking, while v1 sorted NOWAIT holds + sweeper enforce 0 deadlocks & 0 double-bookings", async () => {
-  const lab = createTicketmasterLab({ totalSeats: 6, holdTtlMs: 50 });
+test("Lab 04 (Ticketmaster Seat Booking): Stage 1 triggers REAL PostgreSQL 40P01 deadlock & double-booking, while Stage 2/3 enforce 0 deadlocks, 0 double-bookings, and Redis Lua pre-hold shield", async () => {
+  const lab = createTicketmasterLab(infra);
+  await infra.resetAllLabsData({ totalSeats: 6 });
 
-  // Opposite seat lock order [A02, A01] vs [A01, A02] triggers v0 deadlock + parallel rush on A03 double-sells
   await Promise.all([
-    lab.bookSeatsNaiveV0({ buyerId: "b1", seatIds: ["A02", "A01"] }),
-    lab.bookSeatsNaiveV0({ buyerId: "b2", seatIds: ["A01", "A02"] }),
-    ...Array.from({ length: 15 }, (_, i) => lab.bookSeatsNaiveV0({ buyerId: `rush_${i}`, seatIds: ["A03"] })),
+    lab.stage1UnsortedSqlDeadlock({ buyerId: "b1", seatIds: ["A02", "A01"] }),
+    lab.stage1UnsortedSqlDeadlock({ buyerId: "b2", seatIds: ["A01", "A02"] }),
+    ...Array.from({ length: 12 }, (_, i) => lab.stage1UnsortedSqlDeadlock({ buyerId: `rush_${i}`, seatIds: ["A03"] })),
   ]);
-  const snap0 = lab.getSnapshot();
-  assert.ok(snap0.stats.v0DeadlocksDetected >= 1, "Expected unsorted multi-seat locks to deadlock in v0");
-  assert.ok(snap0.v0DoubleBookedSeats >= 1, "Expected Seat A03 to be double-booked in v0");
+  const snap1 = await lab.getSnapshot();
+  assert.ok(lab.stats.stage1PostgresDeadlocks40P01 >= 1, "Expected REAL PostgreSQL SQLSTATE 40P01 deadlock in Stage 1");
+  assert.ok(snap1.stage1DoubleBookedSeats.length >= 1, "Expected Seat A03 double-booking in Stage 1");
 
-  // v1 sorts seat IDs ascending -> zero deadlocks, deterministic winner, clean hold expiration sweep
-  const h1 = lab.holdSeatsHardenedV1({ buyerId: "b1", seatIds: ["A02", "A01"], now: 1000 });
-  const h2 = lab.holdSeatsHardenedV1({ buyerId: "b2", seatIds: ["A01", "A02"], now: 1000 });
-  assert.equal(h1.status, 201);
-  assert.equal(h2.status, 409);
+  await infra.resetAllLabsData({ totalSeats: 6 });
+  const [h1, h2] = await Promise.all([
+    lab.stage2SortedForUpdateNowaitSql({ buyerId: "b1", seatIds: ["A02", "A01"] }),
+    lab.stage2SortedForUpdateNowaitSql({ buyerId: "b2", seatIds: ["A01", "A02"] }),
+  ]);
+  assert.equal([h1.status, h2.status].sort().join(","), "201,409");
 
-  const confirmed = lab.confirmHoldHardenedV1({ buyerId: "b1", holdToken: h1.body.holdToken, now: 1010 });
-  assert.equal(confirmed.status, 200);
+  const winner = h1.status === 201 ? { b: "b1", t: h1.body.holdToken } : { b: "b2", t: h2.body.holdToken };
+  const conf = await lab.confirmHoldSql({ buyerId: winner.b, holdToken: winner.t });
+  assert.equal(conf.status, 200);
 
-  // Abandoned hold expires and gets released back to AVAILABLE by sweeper
-  const abandoned = lab.holdSeatsHardenedV1({ buyerId: "ghost", seatIds: ["A04"], now: 1000 });
-  assert.equal(abandoned.status, 201);
-  const swept = lab.sweepExpiredHolds({ now: 2000 });
-  assert.equal(swept.released, 1);
+  // Abandoned hold TTL sweep via FOR UPDATE SKIP LOCKED
+  await lab.stage2SortedForUpdateNowaitSql({ buyerId: "ghost", seatIds: ["A04"], holdMs: 1 });
+  await new Promise((r) => setTimeout(r, 12));
+  const swept = await lab.sweepExpiredHoldsSql();
+  assert.equal(swept.releasedCount, 1);
 
-  const rebookAfterSweep = lab.holdSeatsHardenedV1({ buyerId: "real_fan", seatIds: ["A04"], now: 2010 });
-  assert.equal(rebookAfterSweep.status, 201);
+  // Stage 3 Redis Lua shield blocks 19/20 duplicate clicks before PostgreSQL
+  const s3 = await Promise.all(
+    Array.from({ length: 20 }, (_, i) => lab.stage3RedisShieldAndPostgresHold({ buyerId: `fan3_${i}`, seatIds: ["A05"] }))
+  );
+  assert.equal(s3.filter((r) => r.status === 201).length, 1);
+  assert.equal(lab.stats.stage3RedisShieldFastRejects, 19);
 });
 
-test("Lab 05 (E-Commerce Flash-Sale Saga): v0 oversells negative & leaks stock on payment failure, while v1 Compensating Saga restores stock cleanly", async () => {
-  const lab = createEcommerceFlashSaleLab({ initialStock: 5 });
+test("Lab 05 (E-Commerce Flash-Sale Saga): Stage 1 drives PostgreSQL inventory negative, Stage 2 Compensating Saga + pod-crash TTL sweeper restore stock, and Stage 3 Redis Lua gate shields Postgres", async () => {
+  const lab = createEcommerceFlashSaleLab(infra);
+  await infra.resetAllLabsData({ flashSaleStock: 5 });
 
   await Promise.all(
-    Array.from({ length: 20 }, (_, i) =>
-      lab.checkoutNaiveV0({ userId: `u_${i}`, qty: 1, simulatePaymentFailure: i < 3 })
-    )
+    Array.from({ length: 16 }, (_, i) => lab.stage1NaiveSqlOversell({ userId: `u_${i}`, simulatePaymentFailure: i < 3 }))
   );
-  const snap0 = lab.getSnapshot();
-  assert.ok(snap0.v0Stock < 0, "Expected v0 flash sale to oversell into negative inventory");
-  assert.equal(snap0.stats.v0LeakedStockOnPaymentFail, 3);
+  assert.ok((await lab.getSnapshot()).availableQty < 0, "Expected Stage 1 PostgreSQL stock to drop negative");
 
-  await Promise.all(
-    Array.from({ length: 20 }, (_, i) =>
-      lab.checkoutHardenedV1({
-        userId: `u_${i}`,
-        qty: 1,
-        idempotencyKey: `saga_ord_${i}`,
-        simulatePaymentFailure: i < 3,
-      })
-    )
-  );
-  // After the 3 declined cards trigger Compensating Saga rollback, 3 units are back in available stock for the next buyers!
-  const midSnap = lab.getSnapshot();
-  assert.equal(midSnap.v1AvailableStock, 3, "Saga must restore all 3 declined units back to available stock");
-  assert.equal(midSnap.v1SoldStock, 2);
-
+  // Stage 2 Compensating Saga + mid-payment pod crash TTL recovery
+  await infra.resetAllLabsData({ flashSaleStock: 5 });
   await Promise.all(
     Array.from({ length: 5 }, (_, i) =>
-      lab.checkoutHardenedV1({
-        userId: `wave2_${i}`,
-        qty: 1,
-        idempotencyKey: `saga_wave2_${i}`,
-        simulatePaymentFailure: false,
+      lab.stage2PostgresCompensatingSagaOutbox({
+        userId: `u_${i}`,
+        idempotencyKey: `s2_ord_${i}`,
+        simulatePaymentFailure: i < 2,
       })
     )
   );
-  const snap1 = lab.getSnapshot();
-  assert.equal(snap1.v1SoldStock, 5, "All 5 real units must sell to valid paying buyers after Saga restores declined reservations");
-  assert.equal(snap1.v1AvailableStock, 0);
-  assert.equal(snap1.v1ReservedStock, 0);
-  assert.equal(snap1.stats.v1SagaCompensationsOnPaymentFail, 3);
-  assert.equal(snap1.v1OutboxEvents, 5);
+  // 3 valid cards paid, 2 cards declined -> Compensating Saga restored 2 units back to available_qty!
+  assert.equal((await lab.getSnapshot()).availableQty, 2);
+  assert.equal(lab.stats.stage2SagaCompensations, 2);
 
-  // Pod crash mid-payment recovery drill: sweepExpiredReservations heals abandoned reservation TTLs
-  const crashLab = createEcommerceFlashSaleLab({ initialStock: 2, reservationTtlMs: 25 });
-  const crashed = await crashLab.checkoutHardenedV1({
-    userId: "crash_buyer",
+  // Simulate pod crash mid-payment on the remaining 2 units -> sweepExpiredReservationsSql recovers both!
+  const crashed = await lab.stage2PostgresCompensatingSagaOutbox({
+    userId: "crash_u",
     qty: 2,
-    idempotencyKey: "crash_ord_1",
+    idempotencyKey: "crash_saga_1",
     simulatePodCrashMidPayment: true,
+    reservationTtlMs: 1,
   });
   assert.equal(crashed.status, 500);
-  assert.equal(crashLab.getSnapshot().v1AvailableStock, 0);
-  assert.equal(crashLab.getSnapshot().v1ReservedStock, 2);
-
-  const swept = await crashLab.sweepExpiredReservations({ now: Date.now() + 100 });
+  await new Promise((r) => setTimeout(r, 12));
+  const swept = await lab.sweepExpiredReservationsSql();
   assert.equal(swept.recoveredUnits, 2);
-  assert.equal(crashLab.getSnapshot().v1AvailableStock, 2);
-  assert.equal(crashLab.getSnapshot().v1ReservedStock, 0);
+
+  // Wave 2 buys the remaining 2 units -> exact 5/5 sold + 5 Outbox events!
+  await Promise.all(
+    Array.from({ length: 4 }, (_, i) =>
+      lab.stage2PostgresCompensatingSagaOutbox({ userId: `w2_${i}`, idempotencyKey: `s2_w2_${i}` })
+    )
+  );
+  const snap2 = await lab.getSnapshot();
+  assert.equal(snap2.soldQty, 5);
+  assert.equal(snap2.availableQty, 0);
+  assert.equal(snap2.outboxEventsCount, 5);
+
+  // Stage 3 Redis Lua Flash Gate
+  await infra.resetAllLabsData({ flashSaleStock: 5 });
+  const s3 = await Promise.all(
+    Array.from({ length: 25 }, (_, i) => lab.stage3RedisLuaFlashGateCheckout({ userId: `r3_${i}`, idempotencyKey: `r3_k_${i}` }))
+  );
+  assert.equal(s3.filter((r) => r.status === 201).length, 5);
+  assert.equal(lab.stats.stage3RedisGateFastSoldOutRejects, 20);
 });
 
-test("Lab 06 (WhatsApp / Uber Multi-Pod Real-Time Chat): v0 drops cross-pod messages, while v1 Pub/Sub fans out across pods & syncs offline cursors", () => {
-  const lab = createRealtimeChatFanoutLab();
-  lab.connectUser({ userId: "alice", podId: "pod-a", roomId: "trip_1" });
-  lab.connectUser({ userId: "bob", podId: "pod-b", roomId: "trip_1" });
+test("Lab 06 (Multi-Pod Real-Time Chat): Stage 1 drops cross-pod messages, Stage 2 fans out via real PostgreSQL LISTEN/NOTIFY, and Stage 3 fans out via real Redis PSUBSCRIBE + SQL afterSeq sync", async () => {
+  const lab = await createRealtimeChatLab(infra);
+  await infra.resetAllLabsData();
+  lab.connectUser({ userId: "alice", podId: "pod-a", roomId: "room_x" });
+  lab.connectUser({ userId: "bob", podId: "pod-b", roomId: "room_x" });
 
-  lab.sendNaiveV0({ senderPod: "pod-a", roomId: "trip_1", senderId: "alice", text: "Hello across pods" });
-  assert.equal(lab.getUserInboxes("bob").v0Inbox.length, 0, "v0 local pod broadcast fails to reach Pod-B");
+  await lab.stage1SinglePodMemoryAndSql({ senderPod: "pod-a", roomId: "room_x", senderId: "alice", text: "s1" });
+  await lab.stage2PostgresListenNotifySql({ senderPod: "pod-a", roomId: "room_x", senderId: "alice", idempotencyKey: "k_s2", text: "s2" });
+  await lab.stage3RedisPubSubMultiPod({ senderPod: "pod-a", roomId: "room_x", senderId: "alice", idempotencyKey: "k_s3", text: "s3" });
+  await new Promise((r) => setTimeout(r, 35));
 
-  lab.publishHardenedV1({ idempotencyKey: "chat_1", roomId: "trip_1", senderId: "alice", text: "Hello across pods" });
-  lab.publishHardenedV1({ idempotencyKey: "chat_2", roomId: "trip_1", senderId: "alice", text: "Second update" });
-  assert.equal(lab.getUserInboxes("bob").v1Inbox.length, 2, "v1 Pub/Sub backplane delivers to Pod-B");
+  const bob = lab.getUserInbox("bob");
+  assert.equal(bob.stage1Inbox.length, 0);
+  assert.equal(bob.stage2Inbox.length, 1);
+  assert.equal(bob.stage3Inbox.length, 1);
 
-  const offlineCatchup = lab.syncMissedMessagesV1({ roomId: "trip_1", afterSeq: 1 });
-  assert.equal(offlineCatchup.body.missed.length, 1);
-  assert.equal(offlineCatchup.body.missed[0].seq, 2);
+  const catchup = await lab.syncMissedMessagesSql({ roomId: "room_x", afterSeq: 1 });
+  assert.equal(catchup.body.missed.length, 2);
 });
 
-test("Lab 07 (Distributed API Gateway Rate Limiter): v0 allows 2x boundary burst & starves healthy neighbors, while v1 enforces sliding-window + tenant bulkhead", () => {
-  const lab = createRateLimiterGatewayLab({ limitPerWindow: 10, windowMs: 1_000, globalCapacity: 20 });
+test("Lab 07 (Distributed API Gateway Rate Limiter): Stage 1 SQL Fixed-Window allows 2x boundary burst & starves neighbor, while Stage 2 SQL & Stage 3 Redis Lua ZSET enforce exact sliding-window + bulkhead", async () => {
+  const lab = createRateLimiterGatewayLab(infra);
+  await infra.resetAllLabsData();
 
-  let v0BurstAllowed = 0;
-  let v1BurstAllowed = 0;
-  for (const ts of [990, 1010]) {
+  let s1Atk = 0, s2Atk = 0, s3Atk = 0;
+  for (const t of [990, 1010]) {
     for (let i = 0; i < 10; i += 1) {
-      if (lab.checkNaiveFixedWindowV0({ tenantId: "attacker", now: ts }).status === 200) v0BurstAllowed += 1;
-      if (lab.checkHardenedSlidingWindowV1({ tenantId: "attacker", now: ts }).status === 200) v1BurstAllowed += 1;
+      if ((await lab.stage1FixedWindowSql({ tenantId: "atk", nowMs: t, limitPerWindow: 10, globalCapacity: 20 })).status === 200) s1Atk += 1;
+      if ((await lab.stage2SlidingWindowSql({ tenantId: "atk", nowMs: t, limitPerWindow: 10, globalCapacity: 20 })).status === 200) s2Atk += 1;
+      if ((await lab.stage3RedisLuaSlidingWindowZset({ tenantId: "atk", nowMs: t, limitPerWindow: 10, globalCapacity: 20 })).status === 200) s3Atk += 1;
     }
   }
-  assert.equal(v0BurstAllowed, 20, "Fixed-window counter allows 2x limit across 20ms boundary");
-  assert.equal(v1BurstAllowed, 10, "Sliding-window enforces exact 10 req/1000ms ceiling");
+  assert.equal(s1Atk, 20);
+  assert.equal(s2Atk, 10);
+  assert.equal(s3Atk, 10);
 
-  // Healthy neighbor sends 5 requests at t=1015ms while attacker flooded window
-  let v0Healthy = 0;
-  let v1Healthy = 0;
+  let s1Healthy = 0, s3Healthy = 0;
   for (let i = 0; i < 5; i += 1) {
-    if (lab.checkNaiveFixedWindowV0({ tenantId: "healthy_tenant", now: 1015, isHealthyNeighbor: true }).status === 200) v0Healthy += 1;
-    if (lab.checkHardenedSlidingWindowV1({ tenantId: "healthy_tenant", now: 1015 }).status === 200) v1Healthy += 1;
+    if ((await lab.stage1FixedWindowSql({ tenantId: "healthy", nowMs: 1015, limitPerWindow: 10, globalCapacity: 20, isHealthyNeighbor: true })).status === 200) s1Healthy += 1;
+    if ((await lab.stage3RedisLuaSlidingWindowZset({ tenantId: "healthy", nowMs: 1015, limitPerWindow: 10, globalCapacity: 20 })).status === 200) s3Healthy += 1;
   }
-  assert.ok(v0Healthy < 5, "Expected v0 global pool to starve healthy neighbor");
-  assert.equal(v1Healthy, 5, "Expected v1 per-tenant bulkhead to keep healthy neighbor 100% unaffected");
+  assert.equal(s1Healthy, 0);
+  assert.equal(s3Healthy, 5);
 });

@@ -54,22 +54,22 @@ You only need **Node.js 20+** on your PC (`0` external npm packages!). Start `np
 3. **Run the Guided Terminal Coach (`npm run coach`) & `135-VU` Grafana `k6` Verification (`npm run bench:k6`):**
    ![Step 4 Terminal Coach and k6 135-VU Verification](./screenshots/04-step4-terminal-coach-and-k6-135vu-load-proof.png)
 
-### Day-by-Day Curriculum (`30 mins/day`)
+### Day-by-Day Curriculum (`30 mins/day` on Real PostgreSQL 16 + Redis 7 — Run `npm run infra:up` First!)
 
-- **Day 1 (Gentle Start — 135 lines): `Lab 02` URL Shortener & Cache Stampede**
-  Run `npm run coach -- 2`, click **`"Run Lab 02 (Cache Stampede)"`** on `http://127.0.0.1:4300`, and read [`src/labs/lab02-url-shortener-stampede.mjs`](../src/labs/lab02-url-shortener-stampede.mjs).
-- **Day 2: `Lab 03` Multi-Channel Notification & Webhook Pipeline (`DLQ`)**
-  Run `npm run coach -- 3`, click **`"Run Lab 03 (Queue & DLQ)"`**, and read [`src/labs/lab03-notification-pipeline.mjs`](../src/labs/lab03-notification-pipeline.mjs).
-- **Day 3: `Lab 07` Distributed API Gateway Rate Limiter & Noisy Neighbor**
-  Run `npm run coach -- 7`, click **`"Run Lab 07 (Rate Limiter)"`**, and read [`src/labs/lab07-distributed-rate-limiter-gateway.mjs`](../src/labs/lab07-distributed-rate-limiter-gateway.mjs).
-- **Day 4: `Lab 04` Ticketmaster High-Concurrency Seat Booking & Deadlocks**
-  Run `npm run coach -- 4`, click **`"Run Lab 04 (Ticketmaster)"`**, and read [`src/labs/lab04-ticketmaster-seat-booking.mjs`](../src/labs/lab04-ticketmaster-seat-booking.mjs).
-- **Day 5: `Lab 05` Amazon E-Commerce Flash-Sale Checkout & Compensating Saga**
-  Run `npm run coach -- 5`, click **`"Run Lab 05 (Flash Sale Saga)"`**, and read [`src/labs/lab05-ecommerce-flash-sale-saga.mjs`](../src/labs/lab05-ecommerce-flash-sale-saga.mjs).
-- **Day 6: `Lab 06` WhatsApp / Uber Multi-Pod Real-Time Chat & Offline Catch-Up**
-  Run `npm run coach -- 6`, click **`"Run Lab 06 (Multi-Pod Chat)"`**, and read [`src/labs/lab06-whatsapp-realtime-chat-fanout.mjs`](../src/labs/lab06-whatsapp-realtime-chat-fanout.mjs).
-- **Day 7 (Capstone): `Lab 01` Payment Wallet & AI-Agent `x402` Credit Ledger + `135-VU` `k6` Load Test**
-  Run `npm run coach -- 1`, click **`"Run Lab 01 (Money Race)"`**, read [`src/labs/lab01-x402-credit-rail.mjs`](../src/labs/lab01-x402-credit-rail.mjs), then run `npm test` and `npm run bench:k6`!
+- **Day 1 (Gentle Start): `Lab 02` URL Shortener & Cache Stampede** (`branch: lab-02-url-shortener`)
+  Run `npm run coach -- 2`, click **`"Compare 3 Stages: Lab 02"`** on `http://127.0.0.1:4300`, and read [`labs/lab02-url-shortener/lab.mjs`](../labs/lab02-url-shortener/lab.mjs) + [`PRINCIPAL_AI_SCALING_GUIDE.md`](../labs/lab02-url-shortener/PRINCIPAL_AI_SCALING_GUIDE.md).
+- **Day 2: `Lab 03` Multi-Channel Notification & Webhook Pipeline (`SKIP LOCKED` + `DLQ`)** (`branch: lab-03-notification-engine`)
+  Run `npm run coach -- 3`, click **`"Compare 3 Stages: Lab 03"`**, and read [`labs/lab03-notification-engine/lab.mjs`](../labs/lab03-notification-engine/lab.mjs) + [`PRINCIPAL_AI_SCALING_GUIDE.md`](../labs/lab03-notification-engine/PRINCIPAL_AI_SCALING_GUIDE.md).
+- **Day 3: `Lab 07` Distributed API Gateway Rate Limiter & Noisy Neighbor** (`branch: lab-07-api-gateway-rate-limiter`)
+  Run `npm run coach -- 7`, click **`"Compare 3 Stages: Lab 07"`**, and read [`labs/lab07-api-gateway-rate-limiter/lab.mjs`](../labs/lab07-api-gateway-rate-limiter/lab.mjs) + [`PRINCIPAL_AI_SCALING_GUIDE.md`](../labs/lab07-api-gateway-rate-limiter/PRINCIPAL_AI_SCALING_GUIDE.md).
+- **Day 4: `Lab 04` Ticketmaster High-Concurrency Seat Booking & `40P01` Deadlocks** (`branch: lab-04-ticketmaster-booking`)
+  Run `npm run coach -- 4`, click **`"Compare 3 Stages: Lab 04"`**, and read [`labs/lab04-ticketmaster-booking/lab.mjs`](../labs/lab04-ticketmaster-booking/lab.mjs) + [`PRINCIPAL_AI_SCALING_GUIDE.md`](../labs/lab04-ticketmaster-booking/PRINCIPAL_AI_SCALING_GUIDE.md).
+- **Day 5: `Lab 05` Amazon E-Commerce Flash-Sale Checkout & Compensating Saga** (`branch: lab-05-ecommerce-flash-sale`)
+  Run `npm run coach -- 5`, click **`"Compare 3 Stages: Lab 05"`**, and read [`labs/lab05-ecommerce-flash-sale/lab.mjs`](../labs/lab05-ecommerce-flash-sale/lab.mjs) + [`PRINCIPAL_AI_SCALING_GUIDE.md`](../labs/lab05-ecommerce-flash-sale/PRINCIPAL_AI_SCALING_GUIDE.md).
+- **Day 6: `Lab 06` WhatsApp / Uber Multi-Pod Real-Time Chat (`LISTEN/NOTIFY` -> `Redis Pub/Sub`)** (`branch: lab-06-realtime-chat-fanout`)
+  Run `npm run coach -- 6`, click **`"Compare 3 Stages: Lab 06"`**, and read [`labs/lab06-realtime-chat-fanout/lab.mjs`](../labs/lab06-realtime-chat-fanout/lab.mjs) + [`PRINCIPAL_AI_SCALING_GUIDE.md`](../labs/lab06-realtime-chat-fanout/PRINCIPAL_AI_SCALING_GUIDE.md).
+- **Day 7 (Capstone): `Lab 01` Payment Wallet & `x402` Credit Ledger + `120-VU` `k6` Load Test** (`branch: lab-01-payment-ledger`)
+  Run `npm run coach -- 1`, click **`"Compare 3 Stages: Lab 01"`**, read [`labs/lab01-payment-ledger/lab.mjs`](../labs/lab01-payment-ledger/lab.mjs) + [`PRINCIPAL_AI_SCALING_GUIDE.md`](../labs/lab01-payment-ledger/PRINCIPAL_AI_SCALING_GUIDE.md), then run `npm test` and `npm run bench:k6`!
 
 ---
 

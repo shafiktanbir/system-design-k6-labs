@@ -1,17 +1,37 @@
 {
   "name": "system-design-k6-labs",
-  "version": "2.0.0",
-  "description": "Beginner-to-Senior System Design Flight Simulator: All 7 Famous System Design Interviews as Runnable Break-and-Fix Labs, Capacity Calculator, CLI Coach, K3s Chaos Guide, k6 Load Benchmarks & Built-in AI Mentor (AGENTS.md).",
+  "version": "3.0.0",
+  "description": "All 7 famous System Design interviews built as real 3-Stage evolutionary labs on real PostgreSQL 16, PgBouncer, Redis 7 Lua/PubSub, Node.js 22, and Grafana k6.",
   "type": "module",
   "engines": {
     "node": ">=20.0.0"
   },
-  "scripts": {
-    "env:check": "node scripts/check-env.mjs",
-    "coach": "node scripts/coach.mjs",
-    "start": "node src/server.mjs",
-    "test": "node --test tests/labs-break-and-fix.test.mjs",
-    "bench:k6": "node scripts/run-k6-benchmark.mjs"
+  "dependencies": {
+    "ioredis": "^5.4.2",
+    "pg": "^8.13.3"
   },
+  "scripts": {
+    "infra:up": "docker compose up -d postgres pgbouncer redis",
+    "infra:down": "docker compose down",
+    "start": "node src/server.mjs",
+    "coach": "node scripts/coach.mjs",
+    "env:check": "node scripts/check-env.mjs",
+    "test": "node --test tests/labs-break-and-fix.test.mjs",
+    "bench:k6": "node scripts/run-k6-benchmark.mjs",
+    "sync:branches": "bash scripts/sync-lab-branches.sh"
+  },
+  "keywords": [
+    "system-design",
+    "postgresql",
+    "pgbouncer",
+    "redis-lua",
+    "k6",
+    "load-testing",
+    "distributed-systems",
+    "idempotency",
+    "saga-pattern",
+    "row-level-security"
+  ],
+  "author": "Shafikul Islam",
   "license": "MIT"
 }
