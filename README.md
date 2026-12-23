@@ -84,3 +84,15 @@ Run locally on Node.js 22 + Grafana `k6` ([`evidence/k6-benchmark-summary.txt`](
   ✓ SHA-256 audit hash chain 100% intact across 400 concurrent tx
   ✓ Singleflight collapsed cold storm into 1 DB query (6,061 cache hits, 0 pool errors)
 ```
+
+---
+
+## Famous System Design Brainstorming Workbook & Community References
+
+- **Brainstorming Workbook (8 Famous Systems = 6 Core Patterns):** [`docs/FAMOUS_SYSTEM_DESIGN_PLAYBOOK.md`](./docs/FAMOUS_SYSTEM_DESIGN_PLAYBOOK.md) — covers **Ticketmaster Seat Booking**, **E-Commerce & Flash Sales**, **Payment Ledgers (`x402`/Stripe)**, **URL Shorteners**, **Notification & Webhook Pipelines**, and **Real-Time WebSocket Transit/Chat**.
+- **Companion Community & Open-Source Reference Repos:**
+  - [`ZeeshanAdilButt/system-design-labs`](https://github.com/ZeeshanAdilButt/system-design-labs) — Runnable Docker Compose microservice bottleneck labs (URL shortener, replicas, Redis, SQL/NoSQL).
+  - [`rahulshettyacademy/SystemDesign`](https://github.com/rahulshettyacademy/SystemDesign) — E-commerce microservice architecture with `k6` journey load scripts (search, cart, payment).
+  - [`luketn/docker-k6-grafana-influxdb`](https://github.com/luketn/docker-k6-grafana-influxdb) & [`MarcelMYSchmitt/api-loadtests-docker`](https://github.com/MarcelMYSchmitt/api-loadtests-docker) — Containerized `k6` + live Grafana bottleneck dashboard templates.
+  - [`donnemartin/system-design-primer`](https://github.com/donnemartin/system-design-primer) & [`ByteByteGoHq/system-design-101`](https://github.com/ByteByteGoHq/system-design-101) — Visual concept catalogs to pair with live `k6` Break-and-Fix benchmarks.
+  - [`shafiktanbir/pgbouncer-rls-isolation-lab`](https://github.com/shafiktanbir/pgbouncer-rls-isolation-lab) — Companion PostgreSQL 16 + PgBouncer transaction-mode `FORCE ROW LEVEL SECURITY` & cursor-keyset `pg_toast` migration lab.
